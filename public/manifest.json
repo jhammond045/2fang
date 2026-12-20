@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "2fang",
+  "version": "1.1.0",
+  "description": "Preeminent simple 2FA authenticator. Scan QR from page or camera, auto-fill remembered fields, optional vault encryption, and .txt import/export.",
+  "homepage_url": "https://jhammond045.github.io/2fang/",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "2fang — 2FA Authenticator",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "commands": {
+    "fill-otp": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Fill matching 2FA code into current page"
+    },
+    "scan-page-qr": {
+      "suggested_key": {
+        "default": "Alt+Shift+Q"
+      },
+      "description": "Scan a QR code on the current page"
+    }
+  }
+}

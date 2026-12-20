@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2fang</title>
+    <link rel="stylesheet" href="./popup/popup.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <!-- Top Bar -->
+      <header class="header">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+            <rect x="4" y="4" width="120" height="120" rx="28" fill="#141821" stroke="#2a3040" stroke-width="4" />
+            <path d="M30 30C30 27.8 31.8 26 34 26H58V64L43 102C42.1 104.2 38.9 104.2 38 102L30 78V30Z" fill="#FFFFFF" />
+            <path d="M70 26H94C96.2 26 98 27.8 98 30V78L90 102C89.1 104.2 85.9 104.2 85 102L70 64V26Z" fill="#34D399" />
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">2fang</span>
+            <span id="site-pill" class="site-pill hidden"></span>
+          </div>
+        </div>
+
+        <div id="header-actions" class="header-actions">
+          <button id="btn-scan-page" class="btn-primary-sm" title="Scan QR code on this page (Alt+Shift+Q)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+              <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+              <rect x="7" y="7" width="4" height="4" rx="0.5" />
+              <rect x="13" y="7" width="4" height="4" rx="0.5" />
+              <rect x="7" y="13" width="4" height="4" rx="0.5" />
+              <path d="M14 14h3v3h-3z" />
+            </svg>
+            <span>Scan</span>
+          </button>
+
+          <button id="btn-camera" class="icon-btn" title="Scan QR using device camera">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+              <circle cx="12" cy="13" r="3" />
+            </svg>
+          </button>
+
+          <button id="btn-add-manual" class="icon-btn" title="Add manually or paste otpauth://">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+
+          <button id="btn-lock-now" class="icon-btn hidden" title="Lock encrypted vault now">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </button>
+
+          <button id="btn-settings" class="icon-btn" title="Import / Export, Security & Settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Feedback Banner -->
+      <div id="banner" class="banner hidden"></div>
+
+      <!-- Locked Vault View -->
+      <section id="view-lock" class="view hidden">
+        <div class="lock-box">
+          <div class="lock-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <h2>Vault Locked</h2>
+          <p class="muted">Enter your passcode to decrypt your 2FA accounts.</p>
+
+          <form id="form-unlock" class="panel-form lock-form">
+            <input id="unlock-passcode" type="password" placeholder="Enter passcode" autocomplete="current-password" required />
+            <button type="submit" class="btn-primary">Unlock Vault</button>
+          </form>
+
+          <div id="recovery-toggle-wrap" class="hidden">
+            <button id="btn-show-recovery" type="button" class="btn-link">Forgot passcode? Use Recovery Key</button>
+          </div>
+
+          <form id="form-recover" class="panel-form lock-form hidden">
+            <input id="recover-key" type="text" placeholder="2FANG-XXXX-XXXX-..." class="mono" autocomplete="off" spellcheck="false" required />
+            <input id="recover-new-passcode" type="password" placeholder="New passcode (min 4 chars)" autocomplete="new-password" required />
+            <div class="row-2">
+              <button id="btn-cancel-recover" type="button" class="btn-secondary">Back</button>
+              <button type="submit" class="btn-primary">Recover</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Main Accounts View -->
+      <main id="view-main" class="view">
+        <div id="search-wrap" class="search-wrap hidden">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input id="search-input" type="text" placeholder="Filter accounts..." autocomplete="off" spellcheck="false" />
+        </div>
+
+        <div id="account-list" class="account-list"></div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state hidden">
+          <div class="empty-hero">
+            <svg width="42" height="42" viewBox="0 0 128 128" fill="none">
+              <rect x="4" y="4" width="120" height="120" rx="28" fill="#141821" stroke="#2a3040" stroke-width="4" />
+              <path d="M30 30C30 27.8 31.8 26 34 26H58V64L43 102C42.1 104.2 38.9 104.2 38 102L30 78V30Z" fill="#FFFFFF" />
+              <path d="M70 26H94C96.2 26 98 27.8 98 30V78L90 102C89.1 104.2 85.9 104.2 85 102L70 64V26Z" fill="#34D399" />
+            </svg>
+          </div>
+          <h2>Zero-friction 2FA</h2>
+          <p>Scan a QR code on any page or with your camera. 2fang remembers the site and input field for next time.</p>
+          <div class="empty-actions">
+            <button id="empty-scan-page" class="btn-primary">Scan QR on This Page</button>
+            <div class="empty-row">
+              <button id="empty-camera" class="btn-secondary">Camera QR</button>
+              <button id="empty-import" class="btn-secondary">Import .txt</button>
+            </div>
+            <button id="empty-manual" class="btn-link">Paste otpauth:// URI or secret</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Manual / URI Add View -->
+      <section id="view-add" class="view hidden">
+        <div class="subview-header">
+          <button id="btn-add-back" class="icon-btn" title="Back">←</button>
+          <h3>Add 2FA Account</h3>
+        </div>
+
+        <form id="form-add" class="panel-form">
+          <label class="field">
+            <span>Paste <code>otpauth://</code> URI (fastest)</span>
+            <input id="add-uri" type="text" placeholder="otpauth://totp/GitHub:you?secret=..." autocomplete="off" spellcheck="false" />
+          </label>
+
+          <div class="divider"><span>or enter manually</span></div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Service / Issuer</span>
+              <input id="add-issuer" type="text" placeholder="GitHub" />
+            </label>
+            <label class="field">
+              <span>Account</span>
+              <input id="add-label" type="text" placeholder="you@email.com" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Secret Key (Base32)</span>
+            <input id="add-secret" type="text" placeholder="JBSW Y3DP EHPK 3PXP" autocomplete="off" spellcheck="false" class="mono" />
+          </label>
+
+          <label class="field">
+            <span>Remember for site (optional)</span>
+            <input id="add-domain" type="text" placeholder="github.com" />
+          </label>
+
+          <details class="advanced">
+            <summary>Advanced options (TOTP / HOTP, digits, period)</summary>
+            <div class="grid-3">
+              <label class="field">
+                <span>Type</span>
+                <select id="add-type">
+                  <option value="totp" selected>TOTP</option>
+                  <option value="hotp">HOTP</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Digits</span>
+                <select id="add-digits">
+                  <option value="6" selected>6</option>
+                  <option value="8">8</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Period</span>
+                <input id="add-period" type="number" value="30" min="5" max="300" />
+              </label>
+            </div>
+          </details>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">Save Account</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Account Details / Edit & Bindings View -->
+      <section id="view-detail" class="view hidden">
+        <div class="subview-header">
+          <button id="btn-detail-back" class="icon-btn" title="Back">←</button>
+          <h3 id="detail-title">Account Details</h3>
+        </div>
+
+        <form id="form-detail" class="panel-form">
+          <input type="hidden" id="detail-id" />
+          <div class="grid-2">
+            <label class="field">
+              <span>Service / Issuer</span>
+              <input id="detail-issuer" type="text" />
+            </label>
+            <label class="field">
+              <span>Account</span>
+              <input id="detail-label" type="text" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Linked Sites (comma-separated)</span>
+            <input id="detail-domains" type="text" placeholder="github.com, auth.github.com" />
+          </label>
+
+          <div class="bindings-section">
+            <div class="bindings-header">
+              <span>Remembered Input Fields</span>
+              <button type="button" id="btn-detail-pick" class="btn-ghost-sm">+ Pick field on page</button>
+            </div>
+            <div id="detail-bindings" class="bindings-list"></div>
+          </div>
+
+          <div class="form-actions row-between">
+            <button type="button" id="btn-detail-copy-uri" class="btn-secondary">Copy otpauth://</button>
+            <button type="submit" class="btn-primary">Save</button>
+          </div>
+
+          <div class="danger-zone">
+            <button type="button" id="btn-detail-delete" class="btn-danger-link">Delete this 2FA account</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Import / Export, Security & Settings View -->
+      <section id="view-settings" class="view hidden">
+        <div class="subview-header">
+          <button id="btn-settings-back" class="icon-btn" title="Back">←</button>
+          <h3>Settings &amp; Security</h3>
+        </div>
+
+        <div class="panel-form">
+          <!-- Import / Export -->
+          <div class="card">
+            <h4>Import / Export (<code>.txt</code>)</h4>
+            <p class="muted">One <code>otpauth://</code> address per line. Plain text, portable anywhere.</p>
+            <div class="row-2">
+              <button id="btn-import-file" type="button" class="btn-secondary">Import .txt</button>
+              <button id="btn-export-file" type="button" class="btn-primary">Export .txt</button>
+            </div>
+            <input id="import-file-input" type="file" accept=".txt,text/plain" class="hidden" />
+            <div class="row-links">
+              <button id="btn-copy-all-uris" type="button" class="btn-link">Copy all otpauth:// lines</button>
+              <button id="btn-toggle-paste-import" type="button" class="btn-link">Paste lines directly</button>
+            </div>
+            <div id="paste-import-box" class="paste-import hidden">
+              <textarea id="paste-import-text" rows="4" placeholder="otpauth://totp/...&#10;otpauth://totp/..." spellcheck="false"></textarea>
+              <button id="btn-run-paste-import" type="button" class="btn-primary">Import Lines</button>
+            </div>
+          </div>
+
+          <!-- Vault Security (AES-256-GCM Passcode Encryption) -->
+          <div class="card">
+            <div class="card-head-row">
+              <h4>Vault Encryption (AES-256-GCM)</h4>
+              <span id="vault-status-badge" class="status-badge">Off</span>
+            </div>
+
+            <div id="vault-setup-panel">
+              <p class="muted">Encrypt all saved 2FA secrets on disk with a passcode. Key stays in RAM only while unlocked.</p>
+              <div class="warn-callout">
+                If you forget your passcode without saving a Recovery Key or backup <code>.txt</code>, your encrypted vault is unrecoverable.
+              </div>
+              <form id="form-enable-vault" class="mini-stack">
+                <input id="vault-new-pass" type="password" placeholder="Choose passcode (min 4 chars)" autocomplete="new-password" />
+                <input id="vault-confirm-pass" type="password" placeholder="Confirm passcode" autocomplete="new-password" />
+                <label class="inline-check">
+                  <input id="vault-gen-recovery" type="checkbox" checked />
+                  <span>Generate a Recovery Key (recommended)</span>
+                </label>
+                <button type="submit" class="btn-primary">Encrypt Vault</button>
+              </form>
+            </div>
+
+            <div id="vault-recovery-display" class="recovery-box hidden">
+              <strong>Save Your Recovery Key Now</strong>
+              <p class="muted">Store this safely (e.g., password manager or printed). You will only see it once.</p>
+              <code id="vault-recovery-code" class="recovery-code"></code>
+              <div class="row-2">
+                <button id="btn-copy-recovery" type="button" class="btn-secondary">Copy Key</button>
+                <button id="btn-dismiss-recovery" type="button" class="btn-primary">I Saved It</button>
+              </div>
+            </div>
+
+            <div id="vault-active-panel" class="mini-stack hidden">
+              <p class="muted">Your 2FA secrets are encrypted on disk with AES-256-GCM (PBKDF2-SHA256).</p>
+              <label class="field">
+                <span>Auto-lock after inactivity</span>
+                <select id="set-autolock">
+                  <option value="15">15 minutes</option>
+                  <option value="60">1 hour</option>
+                  <option value="480">8 hours</option>
+                  <option value="0">When browser closes</option>
+                </select>
+              </label>
+              <div class="row-2">
+                <button id="btn-settings-lock" type="button" class="btn-secondary">Lock Now</button>
+                <button id="btn-toggle-disable-vault" type="button" class="btn-danger-outline">Disable Lock</button>
+              </div>
+              <form id="form-disable-vault" class="mini-stack hidden">
+                <input id="vault-disable-pass" type="password" placeholder="Confirm current passcode" autocomplete="current-password" />
+                <button type="submit" class="btn-danger">Decrypt &amp; Remove Passcode</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Auto-fill Behavior -->
+          <div class="card">
+            <h4>Auto-Fill Behavior</h4>
+            <label class="toggle-row">
+              <div>
+                <strong>Auto-fill remembered fields</strong>
+                <span class="muted">Automatically put the code in when you revisit a remembered input</span>
+              </div>
+              <input id="set-autofill" type="checkbox" />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Inline click-to-fill pill</strong>
+                <span class="muted">Show a compact floating code chip beside matching 2FA inputs</span>
+              </div>
+              <input id="set-inline-badge" type="checkbox" />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Auto-learn field on paste</strong>
+                <span class="muted">Remember the site &amp; input automatically when you paste a 2fang code</span>
+              </div>
+              <input id="set-learn-paste" type="checkbox" />
+            </label>
+          </div>
+
+          <!-- Ignored / Excluded Fields -->
+          <div class="card">
+            <h4>Ignored Input Fields</h4>
+            <p class="muted">Fields you marked "Not 2FA" will never trigger 2fang again.</p>
+            <div id="excluded-list" class="bindings-list" style="margin-top: 8px"></div>
+          </div>
+
+          <!-- Shortcuts -->
+          <div class="card shortcuts-card">
+            <h4>Shortcuts</h4>
+            <div class="shortcut-row">
+              <span>Fill matching 2FA code</span>
+              <kbd>Alt+Shift+F</kbd>
+            </div>
+            <div class="shortcut-row">
+              <span>Scan QR code on page</span>
+              <kbd>Alt+Shift+Q</kbd>
+            </div>
+          </div>
+
+          <!-- About & Public Domain -->
+          <div class="card about-card">
+            <h4>About 2fang <span id="about-version" class="version-pill">v1.1.0</span></h4>
+            <p class="muted">
+              Simple, local-first 2FA authenticator. Zero servers, zero telemetry, released into the public domain under The Unlicense.
+            </p>
+            <div class="about-links">
+              <a href="https://jhammond045.github.io/2fang/" target="_blank" rel="noopener">Website</a>
+              <span>·</span>
+              <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+              <span>·</span>
+              <button id="btn-replay-walkthrough" type="button" class="btn-link">Setup Walkthrough</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Subtle Version & About Footer -->
+      <footer class="app-footer">
+        <span class="footer-left">
+          <strong>2fang</strong> <span id="footer-version">v1.1.0</span> · Public Domain
+        </span>
+        <span class="footer-right">
+          <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+          <span>·</span>
+          <a href="https://jhammond045.github.io/2fang/" target="_blank" rel="noopener">About</a>
+        </span>
+      </footer>
+    </div>
+
+    <script type="module" src="./popup/popup.ts"></script>
+  </body>
+</html>

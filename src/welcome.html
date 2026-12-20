@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welcome to 2fang — Quick Setup</title>
+    <link rel="stylesheet" href="./welcome/welcome.css" />
+  </head>
+  <body>
+    <div class="welcome-shell">
+      <header class="top">
+        <div class="brand">
+          <svg width="32" height="32" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+            <rect x="4" y="4" width="120" height="120" rx="28" fill="#141821" stroke="#2a3040" stroke-width="4" />
+            <path d="M30 30C30 27.8 31.8 26 34 26H58V64L43 102C42.1 104.2 38.9 104.2 38 102L30 78V30Z" fill="#FFFFFF" />
+            <path d="M70 26H94C96.2 26 98 27.8 98 30V78L90 102C89.1 104.2 85.9 104.2 85 102L70 64V26Z" fill="#34D399" />
+          </svg>
+          <div>
+            <span class="brand-name">2fang</span>
+            <span id="welcome-version" class="ver-pill">v1.1.0</span>
+          </div>
+        </div>
+        <div class="step-dots" aria-label="Setup progress">
+          <span class="dot active" data-step-dot="1"></span>
+          <span class="dot" data-step-dot="2"></span>
+          <span class="dot" data-step-dot="3"></span>
+          <span class="dot" data-step-dot="4"></span>
+        </div>
+      </header>
+
+      <main class="card-stage">
+        <!-- Step 1: Welcome & Pin -->
+        <section class="step-panel active" data-step="1">
+          <div class="eyebrow">Step 1 of 4</div>
+          <h1>Zero-friction 2FA, right in Chrome.</h1>
+          <p class="lead">
+            2fang scans QR codes straight off the page or your camera, remembers the exact site and input field you used, and fills your code automatically next time.
+          </p>
+
+          <div class="feature-grid">
+            <div class="mini-card">
+              <div class="mini-icon">📷</div>
+              <h3>Page &amp; Camera QR</h3>
+              <p>Click <strong>Scan</strong> on any 2FA setup screen — or scan from your phone/monitor via camera.</p>
+            </div>
+            <div class="mini-card">
+              <div class="mini-icon">⚡</div>
+              <h3>Field Memory</h3>
+              <p>Remembers single boxes and 6-box segmented OTP inputs. Mark wrong fields "Not 2FA" in 1 click.</p>
+            </div>
+            <div class="mini-card">
+              <div class="mini-icon">🔒</div>
+              <h3>100% Local &amp; Free</h3>
+              <p>No cloud, no account, no telemetry. Optional AES-256-GCM vault encryption. Public domain.</p>
+            </div>
+          </div>
+
+          <div class="tip-box">
+            <strong>Pro tip:</strong> Click the <strong>Extensions puzzle icon</strong> in Chrome's toolbar and pin <strong>2fang</strong> so your codes and 1-click QR scanner are always visible.
+          </div>
+
+          <div class="step-actions">
+            <span></span>
+            <button type="button" class="btn-primary" data-next="2">Get Started →</button>
+          </div>
+        </section>
+
+        <!-- Step 2: Import or Add First Account -->
+        <section class="step-panel" data-step="2">
+          <div class="eyebrow">Step 2 of 4</div>
+          <h1>Bring your existing 2FA codes</h1>
+          <p class="lead">
+            Have a <code>.txt</code> export of <code>otpauth://</code> addresses? Drop it below, scan via camera, or skip and scan QR codes as you sign in.
+          </p>
+
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <p><strong>Drop a <code>.txt</code> file here</strong> or click to browse</p>
+            <span class="muted">One <code>otpauth://</code> URI per line · duplicates automatically skipped</span>
+            <input id="welcome-import-file" type="file" accept=".txt,text/plain" class="hidden" />
+          </div>
+
+          <div class="or-row">
+            <button id="welcome-open-camera" type="button" class="btn-secondary">Scan QR with Device Camera</button>
+          </div>
+
+          <div id="welcome-import-status" class="status-banner hidden"></div>
+
+          <div class="step-actions">
+            <button type="button" class="btn-secondary" data-prev="1">← Back</button>
+            <button type="button" class="btn-primary" data-next="3">Continue →</button>
+          </div>
+        </section>
+
+        <!-- Step 3: Security Mode -->
+        <section class="step-panel" data-step="3">
+          <div class="eyebrow">Step 3 of 4</div>
+          <h1>Protect your 2FA vault</h1>
+          <p class="lead">
+            Your secrets always stay locally on this device. Optionally encrypt them on disk with a passcode (AES-256-GCM + PBKDF2).
+          </p>
+
+          <div class="choice-grid">
+            <label class="choice-card selected" id="choice-instant">
+              <input type="radio" name="sec-mode" value="instant" checked />
+              <div>
+                <strong>Instant Mode (Default)</strong>
+                <p>Zero friction — codes are always ready to auto-fill without typing a passcode.</p>
+              </div>
+            </label>
+
+            <label class="choice-card" id="choice-passcode">
+              <input type="radio" name="sec-mode" value="passcode" />
+              <div>
+                <strong>Passcode Encrypted Vault (AES-256-GCM)</strong>
+                <p>Encrypts all 2FA secrets on disk. Unlocks into RAM for your chosen session timeout.</p>
+              </div>
+            </label>
+          </div>
+
+          <div id="welcome-passcode-box" class="passcode-box hidden">
+            <div class="warn-callout">
+              <strong>Important:</strong> If you forget your passcode without saving your Recovery Key or a backup <code>.txt</code>, your encrypted vault cannot be recovered.
+            </div>
+            <div class="grid-2">
+              <input id="w-pass-1" type="password" placeholder="Choose passcode (min 4 chars)" autocomplete="new-password" />
+              <input id="w-pass-2" type="password" placeholder="Confirm passcode" autocomplete="new-password" />
+            </div>
+            <label class="inline-check">
+              <input id="w-gen-recovery" type="checkbox" checked />
+              <span>Generate a one-time Recovery Key (recommended safety net)</span>
+            </label>
+            <button id="btn-w-encrypt" type="button" class="btn-primary">Enable Vault Encryption</button>
+            <div id="w-encrypt-error" class="error-msg hidden"></div>
+          </div>
+
+          <div id="w-recovery-box" class="recovery-box hidden">
+            <strong>Vault Encrypted! Save Your Recovery Key:</strong>
+            <p class="muted">Copy or print this key and store it somewhere safe. You can use it to reset a forgotten passcode.</p>
+            <code id="w-recovery-code" class="recovery-code"></code>
+            <button id="btn-w-copy-recovery" type="button" class="btn-secondary">Copy Recovery Key</button>
+          </div>
+
+          <div class="step-actions">
+            <button type="button" class="btn-secondary" data-prev="2">← Back</button>
+            <button type="button" class="btn-primary" data-next="4">Continue →</button>
+          </div>
+        </section>
+
+        <!-- Step 4: Preferences & Done -->
+        <section class="step-panel" data-step="4">
+          <div class="eyebrow">Step 4 of 4</div>
+          <h1>You're all set!</h1>
+          <p class="lead">
+            Tune how 2fang behaves on login forms — you can change any of these later in Settings.
+          </p>
+
+          <div class="prefs-list">
+            <label class="toggle-row">
+              <div>
+                <strong>Auto-fill remembered fields</strong>
+                <span>Automatically fill the code next time you visit a remembered 2FA input</span>
+              </div>
+              <input id="w-autofill" type="checkbox" checked />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Show inline click-to-fill pill</strong>
+                <span>Floating chip beside 2FA fields (lists multiple accounts vertically)</span>
+              </div>
+              <input id="w-badge" type="checkbox" checked />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Auto-learn field on paste</strong>
+                <span>When you paste a 2fang code into a box, remember that site &amp; input automatically</span>
+              </div>
+              <input id="w-paste" type="checkbox" checked />
+            </label>
+          </div>
+
+          <div class="shortcuts-strip">
+            <div><kbd>Alt+Shift+Q</kbd><span>Scan QR on current page</span></div>
+            <div><kbd>Alt+Shift+F</kbd><span>Fill matching 2FA code</span></div>
+          </div>
+
+          <div class="step-actions">
+            <button type="button" class="btn-secondary" data-prev="3">← Back</button>
+            <button id="btn-finish-setup" type="button" class="btn-primary">Finish Setup ✓</button>
+          </div>
+        </section>
+      </main>
+
+      <footer class="welcome-footer">
+        <span>2fang · Public Domain (Unlicense) · 100% Local &amp; Open Source</span>
+        <span>
+          <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+          ·
+          <a href="https://jhammond045.github.io/2fang/" target="_blank" rel="noopener">Docs &amp; Site</a>
+        </span>
+      </footer>
+    </div>
+
+    <script type="module" src="./welcome/welcome.ts"></script>
+  </body>
+</html>

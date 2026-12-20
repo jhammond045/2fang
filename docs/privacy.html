@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — 2fang</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="./">
+          <img src="./icon.svg" width="30" height="30" alt="2fang logo" />
+          <span>2fang</span>
+        </a>
+        <div class="nav-links">
+          <a href="./">Home</a>
+          <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container legal-page">
+      <h1>2fang Privacy Policy</h1>
+      <p class="lead"><strong>Summary:</strong> 2fang collects zero user data. Everything stays 100% locally in your browser.</p>
+
+      <h2>Local Storage Only</h2>
+      <p>
+        All 2FA accounts, remembered input selectors, ignored ("Not 2FA") fields, and preferences are stored solely on your local device via <code>chrome.storage.local</code>. When optional AES-256-GCM vault encryption is enabled, your unlocked decryption key is held strictly in volatile memory (<code>chrome.storage.session</code>) and wiped automatically on lock, timeout, or browser exit.
+      </p>
+
+      <h2>Zero Network Requests &amp; Telemetry</h2>
+      <p>
+        2fang makes no outbound network connections, runs no analytics or telemetry, and never uploads your secrets or browsing activity to any server.
+      </p>
+
+      <h2>Page QR &amp; Camera Scanning</h2>
+      <p>
+        When you explicitly click <strong>Scan</strong>, Chrome captures a single visible-tab frame in memory to decode a QR code locally and discards it immediately. When you open <strong>Camera QR</strong>, video frames are decoded locally in real time and are never saved or transmitted.
+      </p>
+
+      <h2>Public Domain &amp; Contact</h2>
+      <p>
+        2fang is dedicated to the public domain under The Unlicense. Inspect the source or open an issue at <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">github.com/jhammond045/2fang</a>.
+      </p>
+    </main>
+  </body>
+</html>

@@ -1,4 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#c026d3"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">2</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#181B24"/>
+      <stop offset="100%" stop-color="#0D0F14"/>
+    </linearGradient>
+    <linearGradient id="fangLeft" x1="36" y1="26" x2="54" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DCE4F0"/>
+    </linearGradient>
+    <linearGradient id="fangRight" x1="74" y1="26" x2="92" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="5.5" y="5.5" width="117" height="117" rx="26.5" stroke="#2D3343" stroke-width="3"/>
+  <!-- Upper bridge connecting the twin fangs like a sleek shield crest -->
+  <path d="M28 32C28 28.686 30.686 26 34 26H94C97.314 26 100 28.686 100 32V42H28V32Z" fill="#232836"/>
+  <!-- Left Fang (crisp ivory white) -->
+  <path d="M30 30C30 27.791 31.791 26 34 26H58V64L43 102C42.1 104.2 38.9 104.2 38 102L30 78V30Z" fill="url(#fangLeft)"/>
+  <!-- Right Fang (electric emerald) -->
+  <path d="M70 26H94C96.209 26 98 27.791 98 30V78L90 102C89.1 104.2 85.9 104.2 85 102L70 64V26Z" fill="url(#fangRight)"/>
 </svg>

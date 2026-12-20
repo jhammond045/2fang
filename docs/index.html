@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2fang — Zero-Friction 2FA Chrome Extension</title>
+    <meta
+      name="description"
+      content="The preeminent simple, local-first 2FA Chrome extension. Scan QR codes from any page or camera, auto-fill remembered inputs, optional AES-256-GCM vault encryption, and plain-text .txt import/export."
+    />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="./">
+          <img src="./icon.svg" width="30" height="30" alt="2fang logo" />
+          <span>2fang</span>
+          <span class="badge">v1.1.0</span>
+        </a>
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#security">Security</a>
+          <a href="#install">Install</a>
+          <a href="./privacy.html">Privacy</a>
+          <a class="btn-outline-sm" href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">Public Domain · 100% Local · Chrome Manifest V3</div>
+          <h1>Two-factor auth with <span>zero friction.</span></h1>
+          <p class="hero-sub">
+            Scan any 2FA QR code straight off the webpage or your camera. 2fang remembers the site and exact input field you used — and fills it automatically next time.
+          </p>
+          <div class="hero-cta">
+            <a href="#install" class="btn-primary">Install for Chrome</a>
+            <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener" class="btn-secondary">View Source on GitHub</a>
+          </div>
+          <div class="trust-strip">
+            <span>✓ Zero cloud or telemetry</span>
+            <span>✓ Optional AES-256-GCM lock</span>
+            <span>✓ Plain <code>.txt</code> import/export</span>
+            <span>✓ Public domain (Unlicense)</span>
+          </div>
+        </div>
+
+        <!-- Interactive Live Preview Mockup -->
+        <div class="hero-demo" aria-label="Interactive preview of 2fang multi-account autofill">
+          <div class="browser-chrome">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="url-bar">github.com/sessions/two-factor/app</span>
+          </div>
+          <div class="demo-body">
+            <label class="demo-label" for="demo-otp">Authentication code</label>
+            <input id="demo-otp" class="demo-input" type="text" placeholder="XXXXXX" readonly />
+            <div class="demo-pill">
+              <div class="demo-pill-head">
+                <div class="demo-pill-title">
+                  <img src="./icon.svg" width="16" height="16" alt="" />
+                  <span>GitHub · 2 accounts</span>
+                </div>
+                <span class="demo-pill-hint">Click to fill</span>
+              </div>
+              <button class="demo-row" type="button" data-demo-code="640562">
+                <span class="demo-code" id="demo-code-1">640 562</span>
+                <span class="demo-acct">jhammond045</span>
+                <span class="demo-timer" data-demo-timer>24s</span>
+              </button>
+              <button class="demo-row" type="button" data-demo-code="650419">
+                <span class="demo-code" id="demo-code-2">650 419</span>
+                <span class="demo-acct">work-admin</span>
+                <span class="demo-timer" data-demo-timer>24s</span>
+              </button>
+            </div>
+            <div id="demo-feedback" class="demo-feedback">Try clicking an account above ↑</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built for speed. Designed to stay out of your way.</h2>
+          <p>Everything you actually need from a 2FA authenticator, with none of the bloat.</p>
+        </div>
+
+        <div class="cards-grid">
+          <article class="feature-card">
+            <div class="f-icon">📷</div>
+            <h3>Scan QR on Page or Camera</h3>
+            <p>Hit <strong>Scan</strong> (or <kbd>Alt+Shift+Q</kbd>) to decode QR codes directly from <code>&lt;img&gt;</code>, <code>&lt;canvas&gt;</code>, <code>&lt;svg&gt;</code>, or drag a box. Or scan off another screen with your device camera.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">⚡</div>
+            <h3>Site &amp; DOM Field Memory</h3>
+            <p>Fill, pick, or paste a code once — 2fang remembers both the site and exact input element (single box or 6-box segmented OTP) and fires full <code>keydown</code>, <code>input</code>, <code>keyup</code>, <code>change</code>, and <code>blur</code> events.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">📋</div>
+            <h3>Multi-Account Vertical Picker</h3>
+            <p>Multiple accounts on the same site? 2fang lists every matching account vertically with its account name clearly next to the live code and countdown timer.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🚫</div>
+            <h3>One-Click Field Exclusions</h3>
+            <p>Popped up on a non-2FA input? Click <strong>Not 2FA</strong> right on the floating pill to permanently ignore that field (with instant Undo and full management in Settings).</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🔐</div>
+            <h3>Optional AES-256-GCM Vault</h3>
+            <p>Keep instant zero-friction mode, or encrypt all secrets on disk with a passcode (PBKDF2-SHA256, 600k iterations), RAM-only session unlock, auto-lock timer, and optional one-time Recovery Key.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">📄</div>
+            <h3>Plain-Text <code>.txt</code> Backup</h3>
+            <p>Import and export clean newline-separated <code>otpauth://</code> URIs in one click. Smart deduplication ensures re-importing never creates duplicate entries.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="security" class="section section-alt">
+      <div class="container sec-grid">
+        <div>
+          <div class="eyebrow">Cryptographic Architecture</div>
+          <h2>Zero servers. Zero lock-in. Native Web Crypto.</h2>
+          <p class="lead">
+            2fang never makes a network request. OTP generation (RFC 6238 TOTP &amp; RFC 4226 HOTP) and optional vault encryption run exclusively on Chrome's built-in <code>crypto.subtle</code> engine.
+          </p>
+          <ul class="check-list">
+            <li><strong>DEK Key-Wrapping:</strong> A random 256-bit Data Encryption Key encrypts your vault with AES-256-GCM and a fresh 96-bit IV on every write.</li>
+            <li><strong>600,000-Iteration PBKDF2-SHA256:</strong> Your passcode derives the Key Encryption Key that wraps the DEK.</li>
+            <li><strong>Optional 160-Bit Recovery Key:</strong> Independently wraps the DEK so you have a printable escape hatch if you ever forget your passcode.</li>
+            <li><strong>RAM-Only Session Unlock:</strong> Unlocked keys live strictly in <code>chrome.storage.session</code> and clear automatically on lock, timeout, or browser quit.</li>
+          </ul>
+        </div>
+        <div class="code-panel">
+          <div class="code-title">2fang-otpauth-backup.txt</div>
+          <pre><code>otpauth://totp/GitHub:jhammond045?secret=JBSWY3DPEHPK3PXP&amp;issuer=GitHub
+otpauth://totp/GitHub:work-admin?secret=MFRGGZDFMZTWQ2LK&amp;issuer=GitHub
+otpauth://totp/AWS:prod-root?secret=KRSXG5CTMVRXEZLU&amp;issuer=AWS</code></pre>
+          <p class="code-caption">Standard portable <code>otpauth://</code> format — works with every major authenticator.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Get started in 30 seconds</h2>
+          <p>Install from source today or package for the Chrome Web Store.</p>
+        </div>
+
+        <div class="install-steps">
+          <div class="install-card">
+            <span class="step-num">1</span>
+            <h3>Clone &amp; Build</h3>
+            <pre><code>git clone https://github.com/jhammond045/2fang.git
+cd 2fang &amp;&amp; npm install &amp;&amp; npm run build</code></pre>
+          </div>
+          <div class="install-card">
+            <span class="step-num">2</span>
+            <h3>Load in Chrome</h3>
+            <p>Open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the <code>dist/</code> folder.</p>
+          </div>
+          <div class="install-card">
+            <span class="step-num">3</span>
+            <h3>Complete Quick Setup</h3>
+            <p>2fang's 4-step walkthrough opens automatically to help you pin the toolbar icon, import any <code>.txt</code> backup, and choose instant or encrypted vault mode.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>2fang</strong> · Released into the public domain under <a href="https://unlicense.org/" target="_blank" rel="noopener">The Unlicense</a>.
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+          <a href="./privacy.html">Privacy Policy</a>
+          <a href="https://github.com/jhammond045/2fang/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const input = document.getElementById('demo-otp');
+      const feedback = document.getElementById('demo-feedback');
+      const timers = Array.from(document.querySelectorAll('[data-demo-timer]'));
+      let secs = 24;
+
+      setInterval(() => {
+        secs = secs <= 1 ? 30 : secs - 1;
+        timers.forEach((t) => {
+          t.textContent = secs + 's';
+          t.classList.toggle('urgent', secs <= 5);
+        });
+      }, 1000);
+
+      document.querySelectorAll('.demo-row').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const code = btn.getAttribute('data-demo-code');
+          const acct = btn.querySelector('.demo-acct').textContent;
+          input.value = code;
+          input.classList.remove('filled-flash');
+          void input.offsetWidth;
+          input.classList.add('filled-flash');
+          feedback.textContent = `Filled ${code} for ${acct} · dispatched keyup, change & blur ✓`;
+        });
+      });
+    </script>
+  </body>
+</html>

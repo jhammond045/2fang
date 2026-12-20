@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2fang — Camera QR Scanner</title>
+    <link rel="stylesheet" href="./scanner/scanner.css" />
+  </head>
+  <body>
+    <div class="scanner-app">
+      <header class="top-bar">
+        <div class="brand">
+          <svg width="24" height="24" viewBox="0 0 128 128" fill="none">
+            <rect x="4" y="4" width="120" height="120" rx="28" fill="#141821" stroke="#2a3040" stroke-width="4" />
+            <path d="M30 30C30 27.8 31.8 26 34 26H58V64L43 102C42.1 104.2 38.9 104.2 38 102L30 78V30Z" fill="#FFFFFF" />
+            <path d="M70 26H94C96.2 26 98 27.8 98 30V78L90 102C89.1 104.2 85.9 104.2 85 102L70 64V26Z" fill="#34D399" />
+          </svg>
+          <div>
+            <h1>Scan 2FA QR Code</h1>
+            <p class="subtitle">Point your camera at a QR code</p>
+          </div>
+        </div>
+        <select id="camera-select" class="camera-select hidden" aria-label="Choose camera"></select>
+      </header>
+
+      <div id="site-link-row" class="site-link-row hidden">
+        <label class="site-checkbox">
+          <input id="link-site-checkbox" type="checkbox" checked />
+          <span>Remember for <strong id="site-domain-label"></strong></span>
+        </label>
+      </div>
+
+      <!-- Camera Viewport -->
+      <div id="camera-stage" class="camera-stage">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <div class="reticle" aria-hidden="true">
+          <span class="corner tl"></span>
+          <span class="corner tr"></span>
+          <span class="corner bl"></span>
+          <span class="corner br"></span>
+          <span class="scan-line"></span>
+        </div>
+        <div id="camera-overlay" class="camera-overlay">
+          <p id="camera-status">Starting camera...</p>
+          <button id="btn-retry-camera" class="btn-primary hidden" type="button">Enable Camera</button>
+        </div>
+      </div>
+
+      <div id="scan-hint" class="scan-hint">
+        <span>Hold a QR code steady inside the frame</span>
+        <button id="btn-upload-image" class="btn-link" type="button">Or upload QR image</button>
+        <input id="qr-image-input" type="file" accept="image/*" class="hidden" />
+      </div>
+
+      <!-- Success Result Card -->
+      <div id="result-card" class="result-card hidden">
+        <div class="result-badge">Added to 2fang</div>
+        <h2 id="result-issuer"></h2>
+        <p id="result-label" class="subtitle"></p>
+        <div id="result-code" class="result-code">000 000</div>
+        <div class="result-actions">
+          <button id="btn-copy-close" class="btn-primary" type="button">Copy Code &amp; Close</button>
+          <button id="btn-scan-another" class="btn-secondary" type="button">Scan Another</button>
+        </div>
+      </div>
+
+      <div id="error-toast" class="error-toast hidden"></div>
+    </div>
+
+    <script type="module" src="./scanner/scanner.ts"></script>
+  </body>
+</html>
