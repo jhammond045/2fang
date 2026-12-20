@@ -44,9 +44,11 @@ function initTwoFangContent(): void {
     autoFillByDefault: true,
     showInlineBadge: true,
     autoLearnOnPaste: true,
+    agentMode: false,
     autoLockMinutes: 60,
     onboardingCompleted: false,
   };
+  let vaultLocked = false;
   let lastFetchAt = 0;
 
   // Track which primary inputs we already auto-filled so we never fight the user
@@ -443,10 +445,31 @@ function initTwoFangContent(): void {
     if (resp?.ok) {
       cachedMatches = resp.matches ?? [];
       cachedExcluded = resp.excludedFields ?? [];
+      vaultLocked = Boolean(resp.locked);
       if (resp.settings) cachedSettings = resp.settings;
       lastFetchAt = now;
     }
     return cachedMatches;
+  }
+
+  function markTargetFilled(
+    target: ResolvedOtpTarget,
+    account: { issuer: string; label: string },
+  ): void {
+    target.primary.setAttribute('data-twofang-status', 'filled');
+    target.primary.setAttribute('data-twofang-account', account.label || account.issuer);
+    if (cachedSettings.agentMode) {
+      window.postMessage(
+        {
+          source: 'twofang-extension',
+          type: 'FILLED',
+          host,
+          issuer: account.issuer,
+          label: account.label,
+        },
+        location.origin,
+      );
+    }
   }
 
   function hidePill(): void {
@@ -525,7 +548,16 @@ function initTwoFangContent(): void {
       match.account.label && match.account.label !== match.account.issuer
         ? match.account.label
         : match.account.issuer || match.account.label;
-    btn.title = `Fill ${match.account.issuer ? `${match.account.issuer} (${match.account.label})` : match.account.label}`;
+    const fullLabel = match.account.issuer
+      ? match.account.label && match.account.label !== match.account.issuer
+        ? `${match.account.issuer} (${match.account.label})`
+        : match.account.issuer
+      : match.account.label;
+    btn.title = `Fill ${fullLabel}`;
+    btn.setAttribute('aria-label', `Fill 2FA code for ${fullLabel}`);
+    btn.dataset.twofangAction = 'fill';
+    btn.dataset.twofangIssuer = match.account.issuer;
+    btn.dataset.twofangAccount = match.account.label;
 
     btn.addEventListener('mousedown', (e) => e.preventDefault());
     btn.addEventListener('click', async () => {
@@ -542,6 +574,7 @@ function initTwoFangContent(): void {
       const liveCode = fresh?.ok && fresh.code ? fresh.code : match.code;
       if (pillTarget) {
         fillOtpIntoTarget(pillTarget, liveCode);
+        markTargetFilled(pillTarget, match.account);
         const binding = createFieldBindingFromElement(
           pillTarget.primary,
           location.href,
@@ -629,6 +662,8 @@ function initTwoFangContent(): void {
 
     if (!pillEl) {
       pillEl = document.createElement('div');
+      pillEl.setAttribute('role', 'region');
+      pillEl.setAttribute('aria-label', '2fang 2FA autofill');
       root.appendChild(pillEl);
     }
 
@@ -639,6 +674,8 @@ function initTwoFangContent(): void {
     ignoreBtn.className = 'tf-icon-btn ignore';
     ignoreBtn.type = 'button';
     ignoreBtn.title = 'Not a 2FA field — never show 2fang on this input again';
+    ignoreBtn.setAttribute('aria-label', 'Not 2FA — ignore this input field');
+    ignoreBtn.dataset.twofangAction = 'ignore';
     ignoreBtn.innerHTML = `${ignoreIconSvg()}${isMulti ? '<span>Not 2FA</span>' : ''}`;
     ignoreBtn.addEventListener('mousedown', (e) => e.preventDefault());
     ignoreBtn.addEventListener('click', () => void excludeCurrentPillTarget());
@@ -647,6 +684,7 @@ function initTwoFangContent(): void {
     closeBtn.className = 'tf-icon-btn';
     closeBtn.type = 'button';
     closeBtn.title = 'Dismiss for now';
+    closeBtn.setAttribute('aria-label', 'Dismiss 2fang pill');
     closeBtn.textContent = '✕';
     closeBtn.addEventListener('mousedown', (e) => e.preventDefault());
     closeBtn.addEventListener('click', () => hidePill());
@@ -660,6 +698,8 @@ function initTwoFangContent(): void {
 
       const status = document.createElement('span');
       status.className = 'tf-status-tag';
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
       const displayName =
         primaryMatch.account.label && primaryMatch.account.label !== primaryMatch.account.issuer
           ? `${primaryMatch.account.issuer || ''} ${primaryMatch.account.label}`.trim()
@@ -847,6 +887,7 @@ function initTwoFangContent(): void {
         const liveCode = fresh?.ok && fresh.code ? fresh.code : primary.match.code;
         if (fillOtpIntoTarget(primary.target, liveCode)) {
           autoFilledInputs.set(primary.target.primary, Date.now());
+          markTargetFilled(primary.target, primary.match.account);
           renderPill(primary.target, [primary.match], true);
           return;
         }
@@ -862,6 +903,24 @@ function initTwoFangContent(): void {
     const heuristicTarget = detectHeuristicOtpTarget(document);
     if (heuristicTarget && !isTargetExcluded(heuristicTarget, cachedExcluded, document)) {
       const currentVal = readOtpTargetValue(heuristicTarget);
+      const alreadyFilled = autoFilledInputs.has(heuristicTarget.primary);
+
+      // In Browser Agent Mode, auto-fill a clear single-match detected OTP field on first visit too!
+      if (cachedSettings.agentMode && matches.length === 1 && !currentVal && !alreadyFilled) {
+        const fresh = await sendBg<{ ok: boolean; code?: string }>({
+          type: 'GENERATE_CODE',
+          accountId: matches[0].account.id,
+          consumeHotp: true,
+        });
+        const liveCode = fresh?.ok && fresh.code ? fresh.code : matches[0].code;
+        if (fillOtpIntoTarget(heuristicTarget, liveCode)) {
+          autoFilledInputs.set(heuristicTarget.primary, Date.now());
+          markTargetFilled(heuristicTarget, matches[0].account);
+          renderPill(heuristicTarget, [matches[0]], true);
+          return;
+        }
+      }
+
       if (!currentVal) {
         renderPill(heuristicTarget, matches, false);
       }
@@ -1317,6 +1376,7 @@ function initTwoFangContent(): void {
           }
 
           autoFilledInputs.set(target.primary, Date.now());
+          markTargetFilled(target, { issuer: message.issuer, label: message.label });
           const binding = createFieldBindingFromElement(
             target.primary,
             location.href,
@@ -1337,6 +1397,173 @@ function initTwoFangContent(): void {
       }
     },
   );
+
+  // Opt-in Browser Agent Mode bridge (Playwright / Chrome DevTools MCP)
+  // Strictly same-origin, strictly scoped to accounts already matching this host, NEVER exposes Base32 secrets!
+  window.addEventListener('message', async (event: MessageEvent) => {
+    if (event.source !== window || event.origin !== location.origin) return;
+    const data = event.data as
+      | { source?: string; type?: string; requestId?: string; account?: string }
+      | undefined;
+    if (!data || data.source !== 'twofang-agent') return;
+
+    await fetchSiteMatches(true);
+    if (!cachedSettings.agentMode) {
+      window.postMessage(
+        {
+          source: 'twofang-extension',
+          type: 'ERROR',
+          requestId: data.requestId,
+          ok: false,
+          error: 'Browser Agent Mode is disabled in 2fang Settings',
+        },
+        location.origin,
+      );
+      return;
+    }
+
+    if (data.type === 'STATUS') {
+      const detected =
+        cachedMatches.some((m) => m.binding && resolveBinding(m.binding, document)) ||
+        Boolean(detectHeuristicOtpTarget(document));
+      window.postMessage(
+        {
+          source: 'twofang-extension',
+          type: 'STATUS_RESULT',
+          requestId: data.requestId,
+          ok: true,
+          host,
+          locked: vaultLocked,
+          detectedField: detected,
+          accounts: cachedMatches.map((m) => ({
+            issuer: m.account.issuer,
+            label: m.account.label,
+            hasBinding: Boolean(m.binding),
+            remaining: m.remaining,
+            period: m.period,
+          })),
+        },
+        location.origin,
+      );
+      return;
+    }
+
+    if (data.type === 'FILL') {
+      if (vaultLocked) {
+        window.postMessage(
+          {
+            source: 'twofang-extension',
+            type: 'FILL_RESULT',
+            requestId: data.requestId,
+            ok: false,
+            filled: false,
+            error: '2fang vault is locked',
+          },
+          location.origin,
+        );
+        return;
+      }
+
+      let chosen = cachedMatches[0];
+      if (data.account && cachedMatches.length > 0) {
+        const needle = data.account.trim().toLowerCase();
+        chosen =
+          cachedMatches.find(
+            (m) =>
+              m.account.label.toLowerCase() === needle ||
+              m.account.issuer.toLowerCase() === needle ||
+              m.account.label.toLowerCase().includes(needle),
+          ) ?? cachedMatches[0];
+      }
+
+      if (!chosen) {
+        window.postMessage(
+          {
+            source: 'twofang-extension',
+            type: 'FILL_RESULT',
+            requestId: data.requestId,
+            ok: false,
+            filled: false,
+            error: `No 2fang account matches ${host}`,
+          },
+          location.origin,
+        );
+        return;
+      }
+
+      let target: ResolvedOtpTarget | null = null;
+      if (chosen.binding) {
+        const resolved = resolveBinding(chosen.binding, document);
+        if (resolved && !isTargetExcluded(resolved, cachedExcluded, document)) target = resolved;
+      }
+      if (!target) {
+        const active = document.activeElement;
+        if (isEditableOtpInput(active) && isElementVisible(active)) {
+          const seg = detectSegmentedGroup(active);
+          target = seg
+            ? { kind: 'segmented', elements: seg, primary: seg[0] }
+            : { kind: 'single', elements: [active], primary: active };
+        }
+      }
+      if (!target) {
+        const heuristic = detectHeuristicOtpTarget(document);
+        if (heuristic && !isTargetExcluded(heuristic, cachedExcluded, document)) {
+          target = heuristic;
+        }
+      }
+
+      if (!target) {
+        window.postMessage(
+          {
+            source: 'twofang-extension',
+            type: 'FILL_RESULT',
+            requestId: data.requestId,
+            ok: false,
+            filled: false,
+            error: 'No 2FA input field found on page',
+          },
+          location.origin,
+        );
+        return;
+      }
+
+      const fresh = await sendBg<{ ok: boolean; code?: string }>({
+        type: 'GENERATE_CODE',
+        accountId: chosen.account.id,
+        consumeHotp: true,
+      });
+      const liveCode = fresh?.ok && fresh.code ? fresh.code : chosen.code;
+      const filled = fillOtpIntoTarget(target, liveCode);
+      if (filled) {
+        autoFilledInputs.set(target.primary, Date.now());
+        markTargetFilled(target, chosen.account);
+        const binding = createFieldBindingFromElement(
+          target.primary,
+          location.href,
+          chosen.binding?.autoFill ?? cachedSettings.autoFillByDefault,
+        );
+        await sendBg({
+          type: 'SAVE_FIELD_BINDING',
+          accountId: chosen.account.id,
+          binding,
+        });
+        renderPill(target, [chosen], true);
+      }
+
+      window.postMessage(
+        {
+          source: 'twofang-extension',
+          type: 'FILL_RESULT',
+          requestId: data.requestId,
+          ok: filled,
+          filled,
+          issuer: chosen.account.issuer,
+          label: chosen.account.label,
+        },
+        location.origin,
+      );
+    }
+  });
 
   void evaluatePage(true);
 }

@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>2fang — Zero-Friction 2FA Chrome Extension</title>
+    <title>2fang — Simple, Zero-Friction 2FA for Chrome</title>
     <meta
       name="description"
-      content="The preeminent simple, local-first 2FA Chrome extension. Scan QR codes from any page or camera, auto-fill remembered inputs, optional AES-256-GCM vault encryption, and plain-text .txt import/export."
+      content="Two-factor authentication codes without reaching for your phone. Scan QR codes from any page or camera, auto-fill remembered boxes, import from Google Authenticator, and keep automatic backups in your Google Drive or local folder."
     />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="stylesheet" href="./styles.css" />
@@ -17,14 +17,14 @@
         <a class="brand" href="./">
           <img src="./icon.svg" width="30" height="30" alt="2fang logo" />
           <span>2fang</span>
-          <span class="badge">v1.1.0</span>
+          <span class="badge">Free &amp; Private</span>
         </a>
         <div class="nav-links">
+          <a href="#how-it-works">How It Works</a>
           <a href="#features">Features</a>
-          <a href="#security">Security</a>
-          <a href="#install">Install</a>
-          <a href="./privacy.html">Privacy</a>
-          <a class="btn-outline-sm" href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+          <a href="#security">Privacy &amp; Security</a>
+          <a href="#faq">FAQ</a>
+          <a class="btn-outline-sm" href="#get-2fang">Get 2fang</a>
         </div>
       </div>
     </nav>
@@ -32,25 +32,25 @@
     <header class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="eyebrow">Public Domain · 100% Local · Chrome Manifest V3</div>
-          <h1>Two-factor auth with <span>zero friction.</span></h1>
+          <div class="eyebrow">Chrome Extension · 100% Free &amp; Private</div>
+          <h1>Two-factor codes, <span>without reaching for your phone.</span></h1>
           <p class="hero-sub">
-            Scan any 2FA QR code straight off the webpage or your camera. 2fang remembers the site and exact input field you used — and fills it automatically next time.
+            Scan any 2FA QR code straight off the webpage or with your webcam. 2fang remembers the site and exact input box you used — and fills your code automatically next time.
           </p>
           <div class="hero-cta">
-            <a href="#install" class="btn-primary">Install for Chrome</a>
-            <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener" class="btn-secondary">View Source on GitHub</a>
+            <a href="#get-2fang" class="btn-primary">Get 2fang for Chrome</a>
+            <a href="#how-it-works" class="btn-secondary">See How It Works</a>
           </div>
           <div class="trust-strip">
-            <span>✓ Zero cloud or telemetry</span>
-            <span>✓ Optional AES-256-GCM lock</span>
-            <span>✓ Plain <code>.txt</code> import/export</span>
-            <span>✓ Public domain (Unlicense)</span>
+            <span>✓ Works 100% offline</span>
+            <span>✓ No account needed</span>
+            <span>✓ Optional passcode lock</span>
+            <span>✓ Easy Google Authenticator transfer</span>
           </div>
         </div>
 
-        <!-- Interactive Live Preview Mockup -->
-        <div class="hero-demo" aria-label="Interactive preview of 2fang multi-account autofill">
+        <!-- Interactive Live Preview -->
+        <div class="hero-demo" aria-label="Interactive preview of 2fang filling a 2FA code">
           <div class="browser-chrome">
             <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
             <span class="url-bar">github.com/sessions/two-factor/app</span>
@@ -67,13 +67,13 @@
                 <span class="demo-pill-hint">Click to fill</span>
               </div>
               <button class="demo-row" type="button" data-demo-code="640562">
-                <span class="demo-code" id="demo-code-1">640 562</span>
-                <span class="demo-acct">jhammond045</span>
+                <span class="demo-code">640 562</span>
+                <span class="demo-acct">Personal</span>
                 <span class="demo-timer" data-demo-timer>24s</span>
               </button>
               <button class="demo-row" type="button" data-demo-code="650419">
-                <span class="demo-code" id="demo-code-2">650 419</span>
-                <span class="demo-acct">work-admin</span>
+                <span class="demo-code">650 419</span>
+                <span class="demo-acct">Work Account</span>
                 <span class="demo-timer" data-demo-timer>24s</span>
               </button>
             </div>
@@ -83,115 +83,172 @@
       </div>
     </header>
 
-    <section id="features" class="section">
+    <!-- How It Works -->
+    <section id="how-it-works" class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Built for speed. Designed to stay out of your way.</h2>
-          <p>Everything you actually need from a 2FA authenticator, with none of the bloat.</p>
-        </div>
-
-        <div class="cards-grid">
-          <article class="feature-card">
-            <div class="f-icon">📷</div>
-            <h3>Scan QR on Page or Camera</h3>
-            <p>Hit <strong>Scan</strong> (or <kbd>Alt+Shift+Q</kbd>) to decode QR codes directly from <code>&lt;img&gt;</code>, <code>&lt;canvas&gt;</code>, <code>&lt;svg&gt;</code>, or drag a box. Or scan off another screen with your device camera.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="f-icon">⚡</div>
-            <h3>Site &amp; DOM Field Memory</h3>
-            <p>Fill, pick, or paste a code once — 2fang remembers both the site and exact input element (single box or 6-box segmented OTP) and fires full <code>keydown</code>, <code>input</code>, <code>keyup</code>, <code>change</code>, and <code>blur</code> events.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="f-icon">📋</div>
-            <h3>Multi-Account Vertical Picker</h3>
-            <p>Multiple accounts on the same site? 2fang lists every matching account vertically with its account name clearly next to the live code and countdown timer.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="f-icon">🚫</div>
-            <h3>One-Click Field Exclusions</h3>
-            <p>Popped up on a non-2FA input? Click <strong>Not 2FA</strong> right on the floating pill to permanently ignore that field (with instant Undo and full management in Settings).</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="f-icon">🔐</div>
-            <h3>Optional AES-256-GCM Vault</h3>
-            <p>Keep instant zero-friction mode, or encrypt all secrets on disk with a passcode (PBKDF2-SHA256, 600k iterations), RAM-only session unlock, auto-lock timer, and optional one-time Recovery Key.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="f-icon">📄</div>
-            <h3>Plain-Text <code>.txt</code> Backup</h3>
-            <p>Import and export clean newline-separated <code>otpauth://</code> URIs in one click. Smart deduplication ensures re-importing never creates duplicate entries.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section id="security" class="section section-alt">
-      <div class="container sec-grid">
-        <div>
-          <div class="eyebrow">Cryptographic Architecture</div>
-          <h2>Zero servers. Zero lock-in. Native Web Crypto.</h2>
-          <p class="lead">
-            2fang never makes a network request. OTP generation (RFC 6238 TOTP &amp; RFC 4226 HOTP) and optional vault encryption run exclusively on Chrome's built-in <code>crypto.subtle</code> engine.
-          </p>
-          <ul class="check-list">
-            <li><strong>DEK Key-Wrapping:</strong> A random 256-bit Data Encryption Key encrypts your vault with AES-256-GCM and a fresh 96-bit IV on every write.</li>
-            <li><strong>600,000-Iteration PBKDF2-SHA256:</strong> Your passcode derives the Key Encryption Key that wraps the DEK.</li>
-            <li><strong>Optional 160-Bit Recovery Key:</strong> Independently wraps the DEK so you have a printable escape hatch if you ever forget your passcode.</li>
-            <li><strong>RAM-Only Session Unlock:</strong> Unlocked keys live strictly in <code>chrome.storage.session</code> and clear automatically on lock, timeout, or browser quit.</li>
-          </ul>
-        </div>
-        <div class="code-panel">
-          <div class="code-title">2fang-otpauth-backup.txt</div>
-          <pre><code>otpauth://totp/GitHub:jhammond045?secret=JBSWY3DPEHPK3PXP&amp;issuer=GitHub
-otpauth://totp/GitHub:work-admin?secret=MFRGGZDFMZTWQ2LK&amp;issuer=GitHub
-otpauth://totp/AWS:prod-root?secret=KRSXG5CTMVRXEZLU&amp;issuer=AWS</code></pre>
-          <p class="code-caption">Standard portable <code>otpauth://</code> format — works with every major authenticator.</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="install" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>Get started in 30 seconds</h2>
-          <p>Install from source today or package for the Chrome Web Store.</p>
+          <h2>Three steps to effortless sign-ins</h2>
+          <p>No complicated setup, no cloud account to create, no phone juggling.</p>
         </div>
 
         <div class="install-steps">
           <div class="install-card">
             <span class="step-num">1</span>
-            <h3>Clone &amp; Build</h3>
-            <pre><code>git clone https://github.com/jhammond045/2fang.git
-cd 2fang &amp;&amp; npm install &amp;&amp; npm run build</code></pre>
+            <h3>Add a code in one click</h3>
+            <p>On any 2FA setup page, click <strong>Scan</strong> in 2fang (or press <kbd>Alt+Shift+Q</kbd>) to read the QR code right off the screen — or scan with your laptop camera.</p>
           </div>
           <div class="install-card">
             <span class="step-num">2</span>
-            <h3>Load in Chrome</h3>
-            <p>Open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the <code>dist/</code> folder.</p>
+            <h3>Use it once</h3>
+            <p>Click <strong>Fill</strong> or paste your code into the website's 2FA box. 2fang quietly remembers both the website and the exact box (including 6-box code inputs).</p>
           </div>
           <div class="install-card">
             <span class="step-num">3</span>
-            <h3>Complete Quick Setup</h3>
-            <p>2fang's 4-step walkthrough opens automatically to help you pin the toolbar icon, import any <code>.txt</code> backup, and choose instant or encrypted vault mode.</p>
+            <h3>Automatic next time</h3>
+            <p>Next time you sign in, 2fang fills the live 6-digit code for you automatically — or shows a clean vertical list if you have multiple accounts for that site.</p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Everyday Features -->
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Designed for real life</h2>
+          <p>Every detail tuned so 2FA stays fast, tidy, and completely under your control.</p>
+        </div>
+
+        <div class="cards-grid">
+          <article class="feature-card">
+            <div class="f-icon">📷</div>
+            <h3>Scan from Page or Camera</h3>
+            <p>Reads QR codes directly off websites without screenshots or copy-pasting — or open the camera scanner to scan from another screen or phone.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">📲</div>
+            <h3>1-Scan Google Authenticator Transfer</h3>
+            <p>Moving from Google Authenticator? Use <em>Transfer accounts → Export</em> on your phone and scan the QR code with 2fang to bring all your accounts over in one shot.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">📋</div>
+            <h3>Multiple Accounts Made Clear</h3>
+            <p>Personal and work accounts on the same site? 2fang lists every matching account vertically with its name right beside the code so you never guess which is which.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🚫</div>
+            <h3>One-Click "Not 2FA" Ignore</h3>
+            <p>If 2fang ever appears on a box that isn't a 2FA field (like a promo code), click <strong>Not 2FA</strong> once and it won't bother you on that box again.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">☁️</div>
+            <h3>Auto-Backup to Google Drive or Folder</h3>
+            <p>Choose a backup file inside your <strong>Google Drive</strong>, iCloud Drive, Dropbox, or local folder once. 2fang keeps it up to date automatically whenever you add an account — with zero cloud logins.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🤖</div>
+            <h3>Built for Browser AI Agents Too</h3>
+            <p>Using Playwright or Chrome DevTools MCP to automate Chrome? Turn on optional <a href="./agents.html">Browser Agent Mode</a> for deterministic autofill signals without ever exposing your secret keys.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy & Security -->
+    <section id="security" class="section">
+      <div class="container sec-grid">
+        <div>
+          <div class="eyebrow">Your Codes Stay Yours</div>
+          <h2>100% local. Zero tracking. Optional vault lock.</h2>
+          <p class="lead">
+            2fang never connects to any server, never collects analytics, and never locks your codes inside a proprietary cloud. Everything lives privately inside Chrome on your computer.
+          </p>
+          <ul class="check-list">
+            <li><strong>Instant or Locked Mode:</strong> Use instant zero-friction autofill, or set a passcode to encrypt every secret on disk with bank-grade <strong>AES-256-GCM</strong>.</li>
+            <li><strong>Safety-Net Recovery Key:</strong> When you turn on passcode encryption, 2fang can generate a one-time Recovery Key you can print or save so you're never locked out.</li>
+            <li><strong>Portable Plain-Text Backups:</strong> Export or import standard <code>.txt</code> files of <code>otpauth://</code> addresses anytime — compatible with every major authenticator.</li>
+            <li><strong>Free Forever (Public Domain):</strong> No subscriptions, no ads, no paywalls. Open source and dedicated to the public domain.</li>
+          </ul>
+        </div>
+        <div class="code-panel">
+          <div class="code-title">Safe, Portable Backup (2fang-backup.txt)</div>
+          <pre><code>otpauth://totp/GitHub:personal?secret=JBSWY3DPEHPK3PXP&amp;issuer=GitHub
+otpauth://totp/GitHub:work?secret=MFRGGZDFMZTWQ2LK&amp;issuer=GitHub
+otpauth://totp/AWS:admin?secret=KRSXG5CTMVRXEZLU&amp;issuer=AWS</code></pre>
+          <p class="code-caption">Point 2fang's <strong>Auto-Backup</strong> to a file in your Google Drive, iCloud, or Dropbox folder and your backup stays current automatically.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Get 2fang -->
+    <section id="get-2fang" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Install 2fang in under a minute</h2>
+          <p>Download the ready-to-use Chrome extension package below (Chrome Web Store listing coming soon).</p>
+        </div>
+
+        <div class="download-box">
+          <a class="btn-primary" href="https://github.com/jhammond045/2fang/releases/latest" target="_blank" rel="noopener">
+            Download Latest Release (.zip)
+          </a>
+          <ol class="simple-steps">
+            <li>Download and unzip <strong>2fang.zip</strong> on your computer.</li>
+            <li>Open Chrome, type <code>chrome://extensions</code> in the address bar, and turn on <strong>Developer mode</strong> (top right).</li>
+            <li>Click <strong>Load unpacked</strong> and select the unzipped folder — 2fang's quick setup walkthrough opens automatically!</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- End-User FAQ -->
+    <section id="faq" class="section">
+      <div class="container faq-wrap">
+        <div class="section-head">
+          <h2>Frequently asked questions</h2>
+        </div>
+
+        <details class="faq-item" open>
+          <summary>Where are my 2FA codes stored?</summary>
+          <p>Only on your computer inside your local Chrome browser storage. 2fang makes zero network requests and never uploads your secrets anywhere.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>How do I back up my codes to Google Drive automatically?</summary>
+          <p>Open 2fang → <strong>Settings</strong> → <strong>Auto-Backup to Google Drive / Folder</strong> → click <strong>Choose File</strong> and save <code>2fang-backup.txt</code> inside your synced Google Drive (or iCloud / Dropbox) folder. Whenever you add or import accounts, 2fang updates that file automatically — no Google account login or extra permissions needed.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Can I transfer my existing codes from Google Authenticator?</summary>
+          <p>Yes! In Google Authenticator on your phone, open the menu → <strong>Transfer accounts → Export accounts</strong>. Then click the Camera icon in 2fang and scan that QR code — all selected accounts import in one step.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>What happens if I set a passcode and forget it?</summary>
+          <p>Your vault is encrypted locally with AES-256-GCM, so nobody (including us) can reset it for you. When you turn on passcode protection, 2fang offers a one-time <strong>Recovery Key</strong> — save or print it so you can always recover access and choose a new passcode.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>What shortcuts are available?</summary>
+          <p>Press <kbd>Alt+Shift+Q</kbd> to scan a QR code on the current webpage, or <kbd>Alt+Shift+F</kbd> to fill a matching 2FA code. You can customize both anytime at <code>chrome://extensions/shortcuts</code>.</p>
+        </details>
       </div>
     </section>
 
     <footer class="site-footer">
       <div class="container footer-inner">
         <div>
-          <strong>2fang</strong> · Released into the public domain under <a href="https://unlicense.org/" target="_blank" rel="noopener">The Unlicense</a>.
+          <strong>2fang</strong> · Free, private &amp; dedicated to the public domain (<a href="https://unlicense.org/" target="_blank" rel="noopener">The Unlicense</a>).
         </div>
         <div class="footer-links">
-          <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
           <a href="./privacy.html">Privacy Policy</a>
-          <a href="https://github.com/jhammond045/2fang/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+          <a href="./agents.html">Browser Agents</a>
+          <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">Source on GitHub</a>
         </div>
       </div>
     </footer>
@@ -218,7 +275,7 @@ cd 2fang &amp;&amp; npm install &amp;&amp; npm run build</code></pre>
           input.classList.remove('filled-flash');
           void input.offsetWidth;
           input.classList.add('filled-flash');
-          feedback.textContent = `Filled ${code} for ${acct} · dispatched keyup, change & blur ✓`;
+          feedback.textContent = `Filled ${code} for ${acct} ✓`;
         });
       });
     </script>

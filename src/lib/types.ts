@@ -72,10 +72,16 @@ export interface Settings {
   showInlineBadge: boolean;
   /** Automatically learn DOM element when user pastes a recently copied 2fang code */
   autoLearnOnPaste: boolean;
+  /** Opt-in mode for Playwright / Chrome DevTools MCP browser-driving agents */
+  agentMode: boolean;
   /** Auto-lock timeout in minutes when vault encryption is enabled (0 = until browser closes) */
   autoLockMinutes: number;
   /** Whether the first-run setup walkthrough has been completed */
   onboardingCompleted: boolean;
+  /** Timestamp of the user's most recent backup export or auto-backup sync */
+  lastBackupAt?: number;
+  /** Number of account changes since the last backup */
+  changesSinceBackup?: number;
 }
 
 export interface WrappedKeyBlob {

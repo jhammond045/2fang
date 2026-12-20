@@ -144,8 +144,8 @@
 
         <form id="form-add" class="panel-form">
           <label class="field">
-            <span>Paste <code>otpauth://</code> URI (fastest)</span>
-            <input id="add-uri" type="text" placeholder="otpauth://totp/GitHub:you?secret=..." autocomplete="off" spellcheck="false" />
+            <span>Paste <code>otpauth://</code> or Google Authenticator migration URI</span>
+            <input id="add-uri" type="text" placeholder="otpauth://totp/... or otpauth-migration://..." autocomplete="off" spellcheck="false" />
           </label>
 
           <div class="divider"><span>or enter manually</span></div>
@@ -253,10 +253,13 @@
         </div>
 
         <div class="panel-form">
-          <!-- Import / Export -->
+          <!-- Import / Export & Cloud-Folder Auto-Backup -->
           <div class="card">
-            <h4>Import / Export (<code>.txt</code>)</h4>
-            <p class="muted">One <code>otpauth://</code> address per line. Plain text, portable anywhere.</p>
+            <div class="card-head-row">
+              <h4>Backup, Import &amp; Export</h4>
+              <span id="backup-nudge-badge" class="status-badge hidden">Unsaved</span>
+            </div>
+            <p class="muted">Import/export standard <code>otpauth://</code> <code>.txt</code> files — or scan a Google Authenticator Transfer QR.</p>
             <div class="row-2">
               <button id="btn-import-file" type="button" class="btn-secondary">Import .txt</button>
               <button id="btn-export-file" type="button" class="btn-primary">Export .txt</button>
@@ -267,8 +270,25 @@
               <button id="btn-toggle-paste-import" type="button" class="btn-link">Paste lines directly</button>
             </div>
             <div id="paste-import-box" class="paste-import hidden">
-              <textarea id="paste-import-text" rows="4" placeholder="otpauth://totp/...&#10;otpauth://totp/..." spellcheck="false"></textarea>
+              <textarea id="paste-import-text" rows="4" placeholder="otpauth://totp/...&#10;otpauth-migration://offline?data=..." spellcheck="false"></textarea>
               <button id="btn-run-paste-import" type="button" class="btn-primary">Import Lines</button>
+            </div>
+
+            <div class="bindings-section" style="margin-top: 10px">
+              <div class="card-head-row">
+                <strong style="font-size: 12px">Auto-Backup to Google Drive / Folder</strong>
+                <span id="autobackup-status" class="status-badge">Not set</span>
+              </div>
+              <p class="muted" id="autobackup-desc" style="margin-top: 2px">
+                Pick a file inside your Google Drive, iCloud, Dropbox, or local folder. 2fang keeps it synced automatically whenever your accounts change.
+              </p>
+              <div class="row-2">
+                <button id="btn-pick-autobackup" type="button" class="btn-secondary">Choose File</button>
+                <button id="btn-sync-autobackup" type="button" class="btn-secondary hidden">Sync Now</button>
+              </div>
+              <div id="autobackup-clear-wrap" class="row-links hidden">
+                <button id="btn-clear-autobackup" type="button" class="btn-link" style="color: #94a0b3">Disconnect auto-backup file</button>
+              </div>
             </div>
           </div>
 
@@ -352,6 +372,14 @@
                 <span class="muted">Remember the site &amp; input automatically when you paste a 2fang code</span>
               </div>
               <input id="set-learn-paste" type="checkbox" />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Browser Agent Mode <span class="version-pill">MCP / Playwright</span></strong>
+                <span class="muted">Auto-fill single matches on first visit and enable safe same-origin fill events (never exposes secrets)</span>
+              </div>
+              <input id="set-agent-mode" type="checkbox" />
             </label>
           </div>
 

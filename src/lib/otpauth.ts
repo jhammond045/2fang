@@ -1,3 +1,4 @@
+import { isOtpAuthMigrationUri, parseOtpAuthMigrationUri } from './migration.ts';
 import { isValidBase32, normalizeBase32 } from './otp.ts';
 import type { Account, OtpAlgorithm, OtpType } from './types.ts';
 
@@ -143,7 +144,19 @@ export interface BulkImportResult {
 }
 
 /**
- * Parse a .txt file containing one otpauth:// URI per line.
+ * Parse either a single otpauth:// URI OR a Google Authenticator otpauth-migration:// URI
+ * into one or more ParsedOtpAuth items.
+ */
+export function parseAnyOtpAuthUri(rawUri: string): ParsedOtpAuth[] {
+  const trimmed = rawUri.trim();
+  if (isOtpAuthMigrationUri(trimmed)) {
+    return parseOtpAuthMigrationUri(trimmed);
+  }
+  return [parseOtpAuthUri(trimmed)];
+}
+
+/**
+ * Parse a .txt file containing one otpauth:// (or otpauth-migration://) URI per line.
  * Blank lines and `#` comments are ignored cleanly.
  */
 export function parseOtpAuthTxt(content: string): BulkImportResult {
@@ -158,7 +171,7 @@ export function parseOtpAuthTxt(content: string): BulkImportResult {
     }
 
     try {
-      parsed.push(parseOtpAuthUri(line));
+      parsed.push(...parseAnyOtpAuthUri(line));
     } catch (err) {
       errors.push({
         line: index + 1,

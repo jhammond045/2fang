@@ -651,4 +651,141 @@ describe('2fang Chrome MV3 Extension — Real Browser E2E Suite', () => {
     expect(await frame.locator('#app_totp').inputValue()).toMatch(/^\d{6}$/);
     await page.close();
   });
+
+  it('13. Browser Agent Mode & Accessibility: ARIA snapshot role locators, data-twofang-status, and safe postMessage bridge', async () => {
+    // 13a. Agent Mode OFF by default: postMessage bridge refuses, while ARIA role locators still work!
+    await seedAccounts(
+      [
+        {
+          id: 'ag-1',
+          issuer: 'GitHub',
+          label: 'personal@dev.io',
+          secret: SECRET_A,
+          domains: ['multi.localhost'],
+        },
+        {
+          id: 'ag-2',
+          issuer: 'GitHub',
+          label: 'work-admin@corp.io',
+          secret: SECRET_B,
+          domains: ['multi.localhost'],
+        },
+      ],
+      { settings: { agentMode: false } },
+    );
+
+    const pageOff = await openFixturePage('multi', '/multi');
+    // Standard Playwright accessibility role locator finds the Shadow-DOM button!
+    const roleBtn = pageOff.getByRole('button', {
+      name: /Fill 2FA code for GitHub \(work-admin@corp\.io\)/,
+    });
+    await roleBtn.waitFor({ state: 'visible', timeout: 8_000 });
+
+    const refused = await pageOff.evaluate(() => {
+      return new Promise<any>((resolve) => {
+        const requestId = 'req-off';
+        const onMsg = (e: MessageEvent) => {
+          if (e.data?.source === 'twofang-extension' && e.data.requestId === requestId) {
+            window.removeEventListener('message', onMsg);
+            resolve(e.data);
+          }
+        };
+        window.addEventListener('message', onMsg);
+        window.postMessage({ source: 'twofang-agent', type: 'STATUS', requestId }, location.origin);
+      });
+    });
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toContain('disabled');
+    await pageOff.close();
+
+    // 13b. Agent Mode ON: first-visit single-match auto-fill + data-twofang-status="filled"
+    await seedAccounts(
+      [
+        {
+          id: 'ag-single',
+          issuer: 'AgentSingle',
+          label: 'bot@test.dev',
+          secret: SECRET_A,
+          domains: ['github.localhost'],
+        },
+      ],
+      { settings: { agentMode: true } },
+    );
+    const pageAuto = await openFixturePage('github', '/single');
+    await pageAuto.waitForSelector('input[data-twofang-status="filled"]', { timeout: 8_000 });
+    expect(await pageAuto.isDisabled('#verify-btn')).toBe(false);
+    await pageAuto.close();
+
+    // 13c. Agent Mode ON: STATUS & FILL postMessage bridge on multi-account page (never exposes secrets!)
+    await seedAccounts(
+      [
+        {
+          id: 'ag-m1',
+          issuer: 'GitHub',
+          label: 'personal@dev.io',
+          secret: SECRET_A,
+          domains: ['multi.localhost'],
+        },
+        {
+          id: 'ag-m2',
+          issuer: 'GitHub',
+          label: 'work-admin@corp.io',
+          secret: SECRET_B,
+          domains: ['multi.localhost'],
+        },
+      ],
+      { settings: { agentMode: true } },
+    );
+
+    const pageBridge = await openFixturePage('multi', '/multi');
+    await pageBridge.waitForTimeout(300);
+
+    const status = await pageBridge.evaluate(() => {
+      return new Promise<any>((resolve) => {
+        const requestId = 'req-status';
+        const onMsg = (e: MessageEvent) => {
+          if (e.data?.source === 'twofang-extension' && e.data.requestId === requestId) {
+            window.removeEventListener('message', onMsg);
+            resolve(e.data);
+          }
+        };
+        window.addEventListener('message', onMsg);
+        window.postMessage({ source: 'twofang-agent', type: 'STATUS', requestId }, location.origin);
+      });
+    });
+
+    expect(status.ok).toBe(true);
+    expect(status.detectedField).toBe(true);
+    expect(status.accounts).toHaveLength(2);
+    // Guarantee secrets are NEVER exposed!
+    expect(JSON.stringify(status)).not.toContain(SECRET_A);
+    expect(JSON.stringify(status)).not.toContain(SECRET_B);
+
+    const expectedBefore = (await generateTOTP(SECRET_B)).code;
+    const fillResult = await pageBridge.evaluate(() => {
+      return new Promise<any>((resolve) => {
+        const requestId = 'req-fill';
+        const onMsg = (e: MessageEvent) => {
+          if (e.data?.source === 'twofang-extension' && e.data.requestId === requestId) {
+            window.removeEventListener('message', onMsg);
+            resolve(e.data);
+          }
+        };
+        window.addEventListener('message', onMsg);
+        window.postMessage(
+          { source: 'twofang-agent', type: 'FILL', requestId, account: 'work-admin' },
+          location.origin,
+        );
+      });
+    });
+
+    expect(fillResult.ok).toBe(true);
+    expect(fillResult.filled).toBe(true);
+    expect(fillResult.label).toBe('work-admin@corp.io');
+    const expectedAfter = (await generateTOTP(SECRET_B)).code;
+    const filledInput = await pageBridge.inputValue('#multi-otp');
+    expect([expectedBefore, expectedAfter]).toContain(filledInput);
+    expect(await pageBridge.getAttribute('#multi-otp', 'data-twofang-status')).toBe('filled');
+    await pageBridge.close();
+  });
 });

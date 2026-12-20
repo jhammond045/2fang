@@ -1,14 +1,24 @@
+import {
+  clearBackupHandle,
+  getSavedBackupHandle,
+  pickAndSyncAutoBackupFile,
+  supportsFileSystemBackup,
+  trySilentAutoBackupSync,
+  writeAccountsToHandle,
+} from '../lib/backup.ts';
 import { parseWebUrl, scoreAccountForPage } from '../lib/domain.ts';
 import { sendToBackground, type ContentRequest } from '../lib/messages.ts';
 import { formatCodeForDisplay, generateAccountCode, isValidBase32 } from '../lib/otp.ts';
 import {
   exportOtpAuthTxt,
+  parseAnyOtpAuthUri,
   parseOtpAuthUri,
   serializeOtpAuthUri,
 } from '../lib/otpauth.ts';
 import { scanScreenshotForOtpAuth } from '../lib/qr.ts';
 import {
   addAccount,
+  addAccountsBatch,
   deleteAccount,
   disableVaultPasscode,
   enableVaultPasscode,
@@ -20,6 +30,7 @@ import {
   incrementHotpCounter,
   lockVault,
   markAccountUsed,
+  recordBackupCompleted,
   recordRecentCopy,
   recoverVault,
   removeExcludedField,
@@ -61,6 +72,7 @@ let settings: Settings = {
   autoFillByDefault: true,
   showInlineBadge: true,
   autoLearnOnPaste: true,
+  agentMode: false,
   autoLockMinutes: 60,
   onboardingCompleted: false,
 };
@@ -232,6 +244,7 @@ async function loadState(preserveView = false): Promise<void> {
   renderSettingsControls();
   renderVaultSettingsPanel();
   renderExcludedFieldsList();
+  void renderAutoBackupPanel();
   await renderAccountList();
 
   if (!preserveView || activeView === 'lock') {
@@ -243,7 +256,57 @@ function renderSettingsControls(): void {
   $<HTMLInputElement>('set-autofill').checked = settings.autoFillByDefault;
   $<HTMLInputElement>('set-inline-badge').checked = settings.showInlineBadge;
   $<HTMLInputElement>('set-learn-paste').checked = settings.autoLearnOnPaste;
+  $<HTMLInputElement>('set-agent-mode').checked = Boolean(settings.agentMode);
   $<HTMLSelectElement>('set-autolock').value = String(settings.autoLockMinutes);
+}
+
+async function renderAutoBackupPanel(): Promise<void> {
+  const nudge = $('backup-nudge-badge');
+  const unsaved = settings.changesSinceBackup ?? 0;
+  if (unsaved > 0 && accounts.length > 0) {
+    nudge.textContent = `${unsaved} unsaved`;
+    nudge.classList.remove('hidden');
+  } else {
+    nudge.classList.add('hidden');
+  }
+
+  const statusBadge = $('autobackup-status');
+  const desc = $('autobackup-desc');
+  const syncBtn = $('btn-sync-autobackup');
+  const clearWrap = $('autobackup-clear-wrap');
+
+  if (!supportsFileSystemBackup()) {
+    statusBadge.textContent = 'Unavailable';
+    return;
+  }
+
+  const handle = await getSavedBackupHandle();
+  if (!handle) {
+    statusBadge.textContent = 'Not set';
+    statusBadge.classList.remove('active');
+    desc.textContent =
+      'Pick a file inside your Google Drive, iCloud, Dropbox, or local folder. 2fang keeps it synced automatically whenever your accounts change.';
+    syncBtn.classList.add('hidden');
+    clearWrap.classList.add('hidden');
+    return;
+  }
+
+  statusBadge.textContent = handle.name;
+  statusBadge.classList.add('active');
+  const lastStr = settings.lastBackupAt
+    ? `Last synced ${new Date(settings.lastBackupAt).toLocaleString()}`
+    : 'Ready to sync';
+  desc.textContent = `${handle.name} · ${lastStr}`;
+  syncBtn.classList.remove('hidden');
+  clearWrap.classList.remove('hidden');
+}
+
+async function triggerSilentBackupIfConfigured(): Promise<void> {
+  const res = await trySilentAutoBackupSync(accounts);
+  if (res.synced) {
+    settings = await recordBackupCompleted();
+    await renderAutoBackupPanel();
+  }
 }
 
 function renderVaultSettingsPanel(): void {
@@ -666,12 +729,29 @@ async function scanPageQr(): Promise<void> {
     const scan = await scanScreenshotForOtpAuth(captureResp.dataUrl, { candidates });
 
     if (scan.otpauthUri) {
-      const parsed = parseOtpAuthUri(scan.otpauthUri);
+      const items = parseAnyOtpAuthUri(scan.otpauthUri);
+      if (items.length > 1) {
+        const { imported, skippedDuplicates } = await addAccountsBatch(
+          items.map((item) => ({ ...item, domain: activeTab.host })),
+        );
+        accounts = await getAccounts();
+        await triggerSilentBackupIfConfigured();
+        showView('main', 'back');
+        await renderAccountList();
+        await refreshActiveTabBindings();
+        showBanner(
+          `Imported ${imported.length} account${imported.length === 1 ? '' : 's'} from Google Authenticator${skippedDuplicates ? ` (${skippedDuplicates} skipped)` : ''}`,
+          { tone: 'success' },
+        );
+        return;
+      }
+
       const { account, duplicate } = await addAccount({
-        ...parsed,
+        ...items[0],
         domain: activeTab.host,
       });
       accounts = await getAccounts();
+      await triggerSilentBackupIfConfigured();
       showView('main', 'back');
       await renderAccountList();
       await refreshActiveTabBindings();
@@ -810,6 +890,7 @@ function downloadTxtFile(filename: string, content: string): void {
 async function handleImportContent(text: string): Promise<void> {
   const summary = await importOtpAuthTxt(text);
   accounts = await getAccounts();
+  await triggerSilentBackupIfConfigured();
   await renderAccountList();
 
   const parts: string[] = [];
@@ -856,8 +937,11 @@ function bindEvents(): void {
   $('btn-settings').addEventListener('click', async () => {
     excludedFields = await getExcludedFields();
     vaultStatus = await getVaultStatus();
+    settings = await getSettings();
+    renderSettingsControls();
     renderVaultSettingsPanel();
     renderExcludedFieldsList();
+    await renderAutoBackupPanel();
     showView('settings', 'forward');
   });
   $('btn-settings-back').addEventListener('click', () => showView('main', 'back'));
@@ -1036,35 +1120,63 @@ function bindEvents(): void {
     const domain = $<HTMLInputElement>('add-domain').value.trim();
 
     try {
-      let result: { account: Account; duplicate: boolean };
       if (rawUri) {
-        const parsed = parseOtpAuthUri(rawUri);
-        result = await addAccount({
+        const items = parseAnyOtpAuthUri(rawUri);
+        if (items.length > 1) {
+          const { imported, skippedDuplicates } = await addAccountsBatch(
+            items.map((item) => ({ ...item, domain: domain || undefined })),
+          );
+          accounts = await getAccounts();
+          await triggerSilentBackupIfConfigured();
+          showView('main', 'back');
+          await renderAccountList();
+          await refreshActiveTabBindings();
+          showBanner(
+            `Imported ${imported.length} accounts from Google Authenticator${skippedDuplicates ? ` (${skippedDuplicates} skipped)` : ''}`,
+            { tone: 'success' },
+          );
+          return;
+        }
+        const parsed = items[0];
+        const result = await addAccount({
           ...parsed,
           issuer: $<HTMLInputElement>('add-issuer').value.trim() || parsed.issuer,
           label: $<HTMLInputElement>('add-label').value.trim() || parsed.label,
           domain: domain || undefined,
         });
-      } else {
-        const secret = $<HTMLInputElement>('add-secret').value.trim();
-        if (!isValidBase32(secret)) {
-          showBanner('Please enter a valid Base32 secret key', { tone: 'error' });
-          return;
-        }
-        const issuer = $<HTMLInputElement>('add-issuer').value.trim();
-        const label = $<HTMLInputElement>('add-label').value.trim();
-        result = await addAccount({
-          type: $<HTMLSelectElement>('add-type').value as 'totp' | 'hotp',
-          issuer,
-          label: label || issuer || 'Account',
-          secret,
-          digits: Number.parseInt($<HTMLSelectElement>('add-digits').value, 10) || 6,
-          period: Number.parseInt($<HTMLInputElement>('add-period').value, 10) || 30,
-          domain: domain || undefined,
-        });
+        accounts = await getAccounts();
+        await triggerSilentBackupIfConfigured();
+        showView('main', 'back');
+        await renderAccountList();
+        await refreshActiveTabBindings();
+        showBanner(
+          result.duplicate
+            ? 'Account already exists in 2fang'
+            : `Added ${result.account.issuer || result.account.label}`,
+          { tone: 'success' },
+        );
+        return;
       }
 
+      const secret = $<HTMLInputElement>('add-secret').value.trim();
+      if (!isValidBase32(secret)) {
+        showBanner('Please enter a valid Base32 secret key', { tone: 'error' });
+        return;
+      }
+      const issuer = $<HTMLInputElement>('add-issuer').value.trim();
+      const label = $<HTMLInputElement>('add-label').value.trim();
+      const result = await addAccount({
+        type: $<HTMLSelectElement>('add-type').value as 'totp' | 'hotp',
+        issuer,
+        label: label || issuer || 'Account',
+        secret,
+        digits: Number.parseInt($<HTMLSelectElement>('add-digits').value, 10) || 6,
+        period: Number.parseInt($<HTMLInputElement>('add-period').value, 10) || 30,
+        domain: domain || undefined,
+      });
+
       accounts = await getAccounts();
+      await triggerSilentBackupIfConfigured();
       showView('main', 'back');
       await renderAccountList();
       await refreshActiveTabBindings();
@@ -1139,7 +1251,7 @@ function bindEvents(): void {
     await handleImportContent(text);
   });
 
-  $('btn-export-file').addEventListener('click', () => {
+  $('btn-export-file').addEventListener('click', async () => {
     if (accounts.length === 0) {
       showBanner('No accounts to export yet', { tone: 'info' });
       return;
@@ -1147,9 +1259,51 @@ function bindEvents(): void {
     const content = exportOtpAuthTxt(accounts);
     const date = new Date().toISOString().slice(0, 10);
     downloadTxtFile(`2fang-otpauth-${date}.txt`, content);
+    settings = await recordBackupCompleted();
+    await renderAutoBackupPanel();
     showBanner(`Exported ${accounts.length} otpauth:// address${accounts.length === 1 ? '' : 'es'}`, {
       tone: 'success',
     });
+  });
+
+  // Auto-Backup to Google Drive / iCloud / Local Folder
+  $('btn-pick-autobackup').addEventListener('click', async () => {
+    try {
+      const { fileName, writtenCount } = await pickAndSyncAutoBackupFile(accounts);
+      settings = await recordBackupCompleted();
+      await renderAutoBackupPanel();
+      showBanner(`Auto-backup linked to ${fileName} (${writtenCount} accounts synced)`, {
+        tone: 'success',
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      showBanner(err instanceof Error ? err.message : 'Could not set backup file', {
+        tone: 'error',
+      });
+    }
+  });
+
+  $('btn-sync-autobackup').addEventListener('click', async () => {
+    const handle = await getSavedBackupHandle();
+    if (!handle) return;
+    try {
+      const ok = await writeAccountsToHandle(handle, accounts, true);
+      if (ok) {
+        settings = await recordBackupCompleted();
+        await renderAutoBackupPanel();
+        showBanner(`Synced ${accounts.length} accounts to ${handle.name}`, { tone: 'success' });
+      } else {
+        showBanner('Write permission not granted for backup file', { tone: 'error' });
+      }
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : 'Sync failed', { tone: 'error' });
+    }
+  });
+
+  $('btn-clear-autobackup').addEventListener('click', async () => {
+    await clearBackupHandle();
+    await renderAutoBackupPanel();
+    showBanner('Disconnected auto-backup file', { tone: 'info', durationMs: 2500 });
   });
 
   $('btn-copy-all-uris').addEventListener('click', async () => {
@@ -1191,6 +1345,18 @@ function bindEvents(): void {
     settings = await updateSettings({
       autoLearnOnPaste: (e.target as HTMLInputElement).checked,
     });
+  });
+
+  $<HTMLInputElement>('set-agent-mode').addEventListener('change', async (e) => {
+    const enabled = (e.target as HTMLInputElement).checked;
+    settings = await updateSettings({ agentMode: enabled });
+    await refreshActiveTabBindings();
+    showBanner(
+      enabled
+        ? 'Browser Agent Mode enabled (Playwright / DevTools MCP)'
+        : 'Browser Agent Mode disabled',
+      { tone: 'info', durationMs: 2600 },
+    );
   });
 
   // Replay setup walkthrough

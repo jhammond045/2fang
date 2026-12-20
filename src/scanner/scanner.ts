@@ -1,9 +1,9 @@
 import { normalizeHost } from '../lib/domain.ts';
 import type { ContentRequest } from '../lib/messages.ts';
 import { formatCodeForDisplay, generateAccountCode } from '../lib/otp.ts';
-import { parseOtpAuthUri } from '../lib/otpauth.ts';
+import { parseAnyOtpAuthUri } from '../lib/otpauth.ts';
 import { scanScreenshotForOtpAuth, scanVideoFrame } from '../lib/qr.ts';
-import { addAccount, recordRecentCopy } from '../lib/storage.ts';
+import { addAccount, addAccountsBatch, recordRecentCopy } from '../lib/storage.ts';
 import type { Account } from '../lib/types.ts';
 
 const params = new URLSearchParams(location.search);
@@ -128,7 +128,8 @@ function scheduleNextFrame(): void {
     try {
       const payload = await scanVideoFrame(videoEl, scratchCanvas);
       if (payload) {
-        if (payload.toLowerCase().startsWith('otpauth://')) {
+        const lower = payload.toLowerCase();
+        if (lower.startsWith('otpauth://') || lower.startsWith('otpauth-migration://')) {
           await handleDecodedOtpAuth(payload);
           return;
         }
@@ -143,9 +144,37 @@ function scheduleNextFrame(): void {
 
 async function handleDecodedOtpAuth(uri: string): Promise<void> {
   try {
-    const parsed = parseOtpAuthUri(uri);
+    const items = parseAnyOtpAuthUri(uri);
     const domain = originDomain && linkSiteCheckbox.checked ? originDomain : undefined;
-    const { account, duplicate } = await addAccount({ ...parsed, domain });
+
+    if (items.length > 1) {
+      const { imported, skippedDuplicates } = await addAccountsBatch(
+        items.map((item) => ({ ...item, domain })),
+      );
+      lastSavedAccount = imported[0] ?? null;
+
+      stopCamera();
+      cameraStage.classList.add('hidden');
+      scanHint.classList.add('hidden');
+      resultCard.classList.remove('hidden');
+
+      const badge = resultCard.querySelector<HTMLElement>('.result-badge');
+      if (badge) badge.textContent = 'Google Authenticator Import';
+      $('result-issuer').textContent = `Imported ${imported.length} account${imported.length === 1 ? '' : 's'}`;
+      $('result-label').textContent = skippedDuplicates
+        ? `${skippedDuplicates} duplicate${skippedDuplicates === 1 ? '' : 's'} skipped`
+        : 'All accounts ready in 2fang';
+      $('result-code').textContent = `${imported.length} ✓`;
+
+      if (originTabId && Number.isFinite(originTabId)) {
+        chrome.tabs
+          .sendMessage(originTabId, { type: 'REFRESH_PAGE_BINDINGS' } satisfies ContentRequest)
+          .catch(() => {});
+      }
+      return;
+    }
+
+    const { account, duplicate } = await addAccount({ ...items[0], domain });
     lastSavedAccount = account;
 
     stopCamera();

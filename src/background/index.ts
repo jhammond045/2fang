@@ -1,10 +1,11 @@
 import { normalizeHost, parseWebUrl } from '../lib/domain.ts';
 import type { BackgroundRequest, BackgroundResponse, ContentRequest } from '../lib/messages.ts';
 import { generateAccountCode } from '../lib/otp.ts';
-import { parseOtpAuthUri } from '../lib/otpauth.ts';
+import { parseAnyOtpAuthUri } from '../lib/otpauth.ts';
 import { scanScreenshotForOtpAuth } from '../lib/qr.ts';
 import {
   addAccount,
+  addAccountsBatch,
   addExcludedField,
   findAccountsForPage,
   getAccounts,
@@ -154,17 +155,28 @@ async function triggerPageQrScan(tab: chrome.tabs.Tab): Promise<void> {
     const scan = await scanScreenshotForOtpAuth(dataUrl, { candidates });
 
     if (scan.otpauthUri) {
-      const parsed = parseOtpAuthUri(scan.otpauthUri);
-      const { account, duplicate } = await addAccount({
-        ...parsed,
-        domain: parsedUrl?.host,
-      });
-      const label = account.issuer ? `${account.issuer} (${account.label})` : account.label;
-      await notifyTab(tab.id, {
-        type: 'SHOW_TOAST',
-        message: duplicate ? `Already in 2fang: ${label}` : `Added ${label} to 2fang`,
-        tone: 'success',
-      });
+      const items = parseAnyOtpAuthUri(scan.otpauthUri);
+      if (items.length > 1) {
+        const { imported, skippedDuplicates } = await addAccountsBatch(
+          items.map((item) => ({ ...item, domain: parsedUrl?.host })),
+        );
+        await notifyTab(tab.id, {
+          type: 'SHOW_TOAST',
+          message: `Imported ${imported.length} account${imported.length === 1 ? '' : 's'} from Google Authenticator${skippedDuplicates ? ` (${skippedDuplicates} skipped)` : ''}`,
+          tone: 'success',
+        });
+      } else {
+        const { account, duplicate } = await addAccount({
+          ...items[0],
+          domain: parsedUrl?.host,
+        });
+        const label = account.issuer ? `${account.issuer} (${account.label})` : account.label;
+        await notifyTab(tab.id, {
+          type: 'SHOW_TOAST',
+          message: duplicate ? `Already in 2fang: ${label}` : `Added ${label} to 2fang`,
+          tone: 'success',
+        });
+      }
       await notifyTab(tab.id, { type: 'REFRESH_PAGE_BINDINGS' });
       await updateBadgeForTab(tab.id, tab.url);
       return;
@@ -420,9 +432,19 @@ async function handleMessage(
     }
 
     case 'ADD_OTPAUTH_URI': {
-      const parsed = parseOtpAuthUri(message.uri);
+      const items = parseAnyOtpAuthUri(message.uri);
+      if (items.length > 1) {
+        const { imported } = await addAccountsBatch(
+          items.map((item) => ({ ...item, domain: message.domain })),
+        );
+        return {
+          ok: true,
+          account: imported[0] ?? (await getAccounts())[0],
+          duplicate: imported.length === 0,
+        };
+      }
       const { account, duplicate } = await addAccount({
-        ...parsed,
+        ...items[0],
         domain: message.domain,
       });
       return { ok: true, account, duplicate };
@@ -475,10 +497,19 @@ async function handleMessage(
             : 'No QR code detected in the selected area. Try drawing a slightly wider box.',
         };
       }
-      const parsed = parseOtpAuthUri(scan.otpauthUri);
+      const items = parseAnyOtpAuthUri(scan.otpauthUri);
       const domain = message.domain || parseWebUrl(tab.url)?.host;
+      if (items.length > 1) {
+        const { imported } = await addAccountsBatch(items.map((item) => ({ ...item, domain })));
+        await updateBadgeForTab(tab.id, tab.url);
+        return {
+          ok: true,
+          account: imported[0] ?? (await getAccounts())[0],
+          duplicate: imported.length === 0,
+        };
+      }
       const { account, duplicate } = await addAccount({
-        ...parsed,
+        ...items[0],
         domain,
       });
       await updateBadgeForTab(tab.id, tab.url);

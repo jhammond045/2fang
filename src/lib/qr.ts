@@ -112,8 +112,8 @@ async function scanSource(
     }
   }
 
-  // If we already found an otpauth:// URI, return immediately!
-  if (found.some((v) => v.toLowerCase().startsWith('otpauth://'))) {
+  // If we already found an otpauth:// or otpauth-migration:// URI, return immediately!
+  if (found.some((v) => isSupportedOtpPayload(v))) {
     return found;
   }
 
@@ -127,9 +127,14 @@ async function scanSource(
   return found;
 }
 
+function isSupportedOtpPayload(value: string): boolean {
+  const lower = value.toLowerCase();
+  return lower.startsWith('otpauth://') || lower.startsWith('otpauth-migration://');
+}
+
 function pickBestQrPayload(payloads: string[]): { otpauth: string | null; other: string | null } {
-  const otpauth = payloads.find((p) => p.toLowerCase().startsWith('otpauth://')) ?? null;
-  const other = payloads.find((p) => !p.toLowerCase().startsWith('otpauth://')) ?? null;
+  const otpauth = payloads.find((p) => isSupportedOtpPayload(p)) ?? null;
+  const other = payloads.find((p) => !isSupportedOtpPayload(p)) ?? null;
   return { otpauth, other };
 }
 
@@ -231,7 +236,7 @@ export async function scanVideoFrame(
   if (detector) {
     try {
       const codes = await detector.detect(video);
-      const otp = codes.find((c) => c.rawValue?.toLowerCase().startsWith('otpauth://'));
+      const otp = codes.find((c) => c.rawValue && isSupportedOtpPayload(c.rawValue));
       if (otp?.rawValue) return otp.rawValue.trim();
       if (codes[0]?.rawValue) return codes[0].rawValue.trim();
     } catch {

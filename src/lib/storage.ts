@@ -31,8 +31,10 @@ export const DEFAULT_SETTINGS: Settings = {
   autoFillByDefault: true,
   showInlineBadge: true,
   autoLearnOnPaste: true,
+  agentMode: false,
   autoLockMinutes: 60,
   onboardingCompleted: false,
+  changesSinceBackup: 0,
 };
 
 function generateId(): string {
@@ -315,8 +317,67 @@ export async function addAccount(
   };
 
   ctx.accounts.unshift(account);
+  ctx.raw.settings.changesSinceBackup = (ctx.raw.settings.changesSinceBackup ?? 0) + 1;
   await persistAccountsContext(ctx.raw, ctx.accounts, ctx.dekBase64);
   return { account, duplicate: false };
+}
+
+export async function addAccountsBatch(
+  items: AddAccountInput[],
+): Promise<{ imported: Account[]; skippedDuplicates: number }> {
+  const ctx = await readAccountsContext();
+  if (ctx.locked) throw new Error('Unlock 2fang vault first');
+
+  const existingKeys = new Set(ctx.accounts.map((acc) => accountDedupeKey(acc)));
+  const imported: Account[] = [];
+  let skippedDuplicates = 0;
+
+  for (const input of items) {
+    const normalizedSecret = normalizeBase32(input.secret);
+    const key = accountDedupeKey({
+      type: input.type,
+      secret: normalizedSecret,
+      issuer: input.issuer,
+      label: input.label,
+    });
+    if (existingKeys.has(key)) {
+      skippedDuplicates += 1;
+      continue;
+    }
+    existingKeys.add(key);
+    const domain = input.domain ? normalizeHost(input.domain) : '';
+    const account: Account = {
+      id: generateId(),
+      type: input.type,
+      issuer: input.issuer.trim(),
+      label: input.label.trim() || input.issuer.trim() || 'Account',
+      secret: normalizedSecret,
+      algorithm: input.algorithm ?? 'SHA1',
+      digits: input.digits ?? 6,
+      period: input.period ?? 30,
+      counter: input.counter ?? 0,
+      domains: domain ? [domain] : [],
+      bindings: [],
+      createdAt: Date.now(),
+    };
+    imported.push(account);
+  }
+
+  if (imported.length > 0) {
+    ctx.accounts = [...imported, ...ctx.accounts];
+    ctx.raw.settings.changesSinceBackup =
+      (ctx.raw.settings.changesSinceBackup ?? 0) + imported.length;
+    await persistAccountsContext(ctx.raw, ctx.accounts, ctx.dekBase64);
+  }
+
+  return { imported, skippedDuplicates };
+}
+
+export async function recordBackupCompleted(): Promise<Settings> {
+  return updateSettings({
+    lastBackupAt: Date.now(),
+    changesSinceBackup: 0,
+  });
 }
 
 export async function updateAccount(
@@ -552,6 +613,8 @@ export async function importOtpAuthTxt(content: string): Promise<ImportSummary> 
 
   if (newAccounts.length > 0) {
     ctx.accounts = [...newAccounts, ...ctx.accounts];
+    ctx.raw.settings.changesSinceBackup =
+      (ctx.raw.settings.changesSinceBackup ?? 0) + newAccounts.length;
     await persistAccountsContext(ctx.raw, ctx.accounts, ctx.dekBase64);
   }
 
