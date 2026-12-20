@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2fang — Bitwarden &amp; 1Password Sync</title>
+    <link rel="stylesheet" href="./sync/sync.css" />
+  </head>
+  <body>
+    <div class="sync-shell">
+      <header class="top-bar">
+        <div class="brand">
+          <svg width="32" height="32" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+            <rect x="4" y="4" width="120" height="120" rx="28" fill="#141821" stroke="#2a3040" stroke-width="4" />
+            <path d="M30 30C30 27.8 31.8 26 34 26H58V64L43 102C42.1 104.2 38.9 104.2 38 102L30 78V30Z" fill="#FFFFFF" />
+            <path d="M70 26H94C96.2 26 98 27.8 98 30V78L90 102C89.1 104.2 85.9 104.2 85 102L70 64V26Z" fill="#34D399" />
+          </svg>
+          <div>
+            <h1>Password Manager Sync</h1>
+            <p class="muted">Connect 2fang to Bitwarden or 1Password via the local <code>2fang-bridge</code> helper</p>
+          </div>
+        </div>
+        <a class="btn-outline" href="https://jhammond045.github.io/2fang/sync-guide.html" target="_blank" rel="noopener">Setup Guide ↗</a>
+      </header>
+
+      <div id="sync-banner" class="banner hidden"></div>
+
+      <!-- Step 1: Connect Local Bridge -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>1. Connect Local Bridge</h2>
+            <p class="muted">Runs 100% locally via Chrome Native Messaging. Passwords are never read or sent to 2fang.</p>
+          </div>
+          <span id="bridge-badge" class="pill">Not connected</span>
+        </div>
+
+        <div class="install-snippet">
+          <div class="snippet-row">
+            <span class="muted">Your 2fang Extension ID:</span>
+            <code id="ext-id-code"></code>
+          </div>
+          <div class="snippet-row">
+            <span class="muted">macOS quick install:</span>
+            <code id="install-cmd-code"></code>
+            <button id="btn-copy-install" type="button" class="btn-ghost">Copy</button>
+          </div>
+        </div>
+
+        <div class="connect-controls">
+          <label class="inline-field">
+            <span>Provider</span>
+            <select id="provider-select">
+              <option value="bitwarden" selected>Bitwarden CLI (bw)</option>
+              <option value="onepassword">1Password CLI (op)</option>
+            </select>
+          </label>
+          <button id="btn-connect-bridge" type="button" class="btn-primary">Connect &amp; Check Status</button>
+          <button id="btn-bw-sync" type="button" class="btn-secondary hidden">Sync Bitwarden Vault</button>
+        </div>
+
+        <!-- Bitwarden Unlock Panel (shown when bridge connected & bw is locked) -->
+        <div id="bw-unlock-panel" class="unlock-panel hidden">
+          <p class="muted"><strong>Bitwarden CLI is locked.</strong> Unlock for this browser session (session key stays strictly in RAM and clears when Chrome closes):</p>
+          <div class="unlock-grid">
+            <form id="form-bw-session" class="unlock-form">
+              <input id="bw-session-input" type="password" placeholder="Paste session key from: bw unlock --raw" autocomplete="off" />
+              <button type="submit" class="btn-secondary">Use Session Key</button>
+            </form>
+            <form id="form-bw-password" class="unlock-form">
+              <input id="bw-master-input" type="password" placeholder="Or enter Bitwarden master password" autocomplete="current-password" />
+              <button type="submit" class="btn-primary">Unlock CLI</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Bidirectional Sync Workspace -->
+      <section id="workspace" class="card hidden">
+        <div class="tabs">
+          <button id="tab-push" type="button" class="tab active">Merge 2fang → Bitwarden</button>
+          <button id="tab-pull" type="button" class="tab">Pull from Vault → 2fang</button>
+          <button id="btn-reload-logins" type="button" class="btn-ghost" style="margin-left:auto">↻ Refresh Logins</button>
+        </div>
+
+        <!-- Panel A: Push / Merge existing 2fang entries into Bitwarden -->
+        <div id="panel-push" class="tab-panel">
+          <div class="panel-intro">
+            <p class="muted">
+              2fang correlated your local OTP entries against your Bitwarden logins (preferring exact site + username matches and the <strong>most recently updated login</strong> per site). Review each mapping below before confirming.
+            </p>
+          </div>
+
+          <div id="push-list" class="mapping-list"></div>
+
+          <div class="action-footer">
+            <span id="push-summary" class="muted"></span>
+            <button id="btn-confirm-push" type="button" class="btn-primary">Confirm &amp; Merge to Bitwarden</button>
+          </div>
+        </div>
+
+        <!-- Panel B: Pull / Import or Link from Bitwarden / 1Password into 2fang -->
+        <div id="panel-pull" class="tab-panel hidden">
+          <div class="mode-bar">
+            <label class="mode-option">
+              <input type="radio" name="pull-mode" value="hybrid" checked />
+              <div>
+                <strong>Import into 2fang (Offline Hybrid)</strong>
+                <span class="muted">Copies OTP secrets &amp; site domains into 2fang so autofill works instantly even when CLI is locked.</span>
+              </div>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="pull-mode" value="source_of_truth" />
+              <div>
+                <strong>Live Source-of-Truth Mode (Zero Secrets in Chrome)</strong>
+                <span class="muted">Stores only the item link &amp; DOM field memory in 2fang; fetches live 6-digit codes directly from your password manager on demand.</span>
+              </div>
+            </label>
+          </div>
+
+          <div id="pull-list" class="mapping-list"></div>
+
+          <div class="action-footer">
+            <span id="pull-summary" class="muted"></span>
+            <button id="btn-confirm-pull" type="button" class="btn-primary">Import / Link Selected</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./sync/sync.ts"></script>
+  </body>
+</html>

@@ -5,12 +5,14 @@ import {
   recoverVaultWithRecoveryKey,
   unlockVaultWithPasscode,
 } from './crypto.ts';
+import { parseAnyImportFile, type ImportFormat } from './importers.ts';
 import { normalizeHost, scoreAccountForPage } from './domain.ts';
 import { normalizeBase32 } from './otp.ts';
 import { accountDedupeKey, parseOtpAuthTxt, type ParsedOtpAuth } from './otpauth.ts';
 import type {
   Account,
   ExcludedField,
+  ExternalVaultRef,
   FieldBinding,
   RecentCopy,
   Settings,
@@ -274,6 +276,8 @@ export interface AddAccountInput {
   period?: number;
   counter?: number;
   domain?: string;
+  domains?: string[];
+  externalRef?: ExternalVaultRef;
 }
 
 export async function addAccount(
@@ -282,23 +286,50 @@ export async function addAccount(
   const ctx = await readAccountsContext();
   if (ctx.locked) throw new Error('Unlock 2fang vault first');
 
-  const normalizedSecret = normalizeBase32(input.secret);
-  const key = accountDedupeKey({
-    type: input.type,
-    secret: normalizedSecret,
-    issuer: input.issuer,
-    label: input.label,
-  });
+  const normalizedSecret = input.secret ? normalizeBase32(input.secret) : '';
+  const allDomains = Array.from(
+    new Set(
+      [...(input.domains ?? []), ...(input.domain ? [input.domain] : [])]
+        .map((d) => normalizeHost(d))
+        .filter(Boolean),
+    ),
+  );
 
-  const existing = ctx.accounts.find((acc) => accountDedupeKey(acc) === key);
-  const domain = input.domain ? normalizeHost(input.domain) : '';
+  const existing = input.externalRef
+    ? ctx.accounts.find(
+        (acc) =>
+          acc.externalRef?.provider === input.externalRef?.provider &&
+          acc.externalRef?.itemId === input.externalRef?.itemId,
+      )
+    : undefined;
 
-  if (existing) {
-    if (domain && !existing.domains.includes(domain)) {
-      existing.domains.push(domain);
+  const key = normalizedSecret
+    ? accountDedupeKey({
+        type: input.type,
+        secret: normalizedSecret,
+        issuer: input.issuer,
+        label: input.label,
+      })
+    : '';
+
+  const dup = existing ?? (key ? ctx.accounts.find((acc) => acc.secret && accountDedupeKey(acc) === key) : undefined);
+
+  if (dup) {
+    let changed = false;
+    for (const d of allDomains) {
+      if (!dup.domains.includes(d)) {
+        dup.domains.push(d);
+        changed = true;
+      }
+    }
+    if (input.externalRef && !dup.externalRef) {
+      dup.externalRef = input.externalRef;
+      changed = true;
+    }
+    if (changed) {
       await persistAccountsContext(ctx.raw, ctx.accounts, ctx.dekBase64);
     }
-    return { account: existing, duplicate: true };
+    return { account: dup, duplicate: true };
   }
 
   const account: Account = {
@@ -311,8 +342,9 @@ export async function addAccount(
     digits: input.digits ?? 6,
     period: input.period ?? 30,
     counter: input.counter ?? 0,
-    domains: domain ? [domain] : [],
+    domains: allDomains,
     bindings: [],
+    externalRef: input.externalRef,
     createdAt: Date.now(),
   };
 
@@ -333,19 +365,38 @@ export async function addAccountsBatch(
   let skippedDuplicates = 0;
 
   for (const input of items) {
-    const normalizedSecret = normalizeBase32(input.secret);
-    const key = accountDedupeKey({
-      type: input.type,
-      secret: normalizedSecret,
-      issuer: input.issuer,
-      label: input.label,
-    });
-    if (existingKeys.has(key)) {
+    const normalizedSecret = input.secret ? normalizeBase32(input.secret) : '';
+    const extDup = input.externalRef
+      ? ctx.accounts.find(
+          (acc) =>
+            acc.externalRef?.provider === input.externalRef?.provider &&
+            acc.externalRef?.itemId === input.externalRef?.itemId,
+        )
+      : undefined;
+    if (extDup) {
       skippedDuplicates += 1;
       continue;
     }
-    existingKeys.add(key);
-    const domain = input.domain ? normalizeHost(input.domain) : '';
+    const key = normalizedSecret
+      ? accountDedupeKey({
+          type: input.type,
+          secret: normalizedSecret,
+          issuer: input.issuer,
+          label: input.label,
+        })
+      : '';
+    if (key && existingKeys.has(key)) {
+      skippedDuplicates += 1;
+      continue;
+    }
+    if (key) existingKeys.add(key);
+    const allDomains = Array.from(
+      new Set(
+        [...(input.domains ?? []), ...(input.domain ? [input.domain] : [])]
+          .map((d) => normalizeHost(d))
+          .filter(Boolean),
+      ),
+    );
     const account: Account = {
       id: generateId(),
       type: input.type,
@@ -356,8 +407,9 @@ export async function addAccountsBatch(
       digits: input.digits ?? 6,
       period: input.period ?? 30,
       counter: input.counter ?? 0,
-      domains: domain ? [domain] : [],
+      domains: allDomains,
       bindings: [],
+      externalRef: input.externalRef,
       createdAt: Date.now(),
     };
     imported.push(account);
@@ -373,11 +425,38 @@ export async function addAccountsBatch(
   return { imported, skippedDuplicates };
 }
 
-export async function recordBackupCompleted(): Promise<Settings> {
+export async function recordBackupCompleted(syncedKeys?: string[]): Promise<Settings> {
   return updateSettings({
     lastBackupAt: Date.now(),
     changesSinceBackup: 0,
+    ...(syncedKeys ? { lastSyncedFileKeys: syncedKeys } : {}),
   });
+}
+
+export async function linkAccountToExternalRef(
+  accountId: string,
+  externalRef: ExternalVaultRef,
+): Promise<Account | null> {
+  const ctx = await readAccountsContext();
+  if (ctx.locked) return null;
+  const account = ctx.accounts.find((a) => a.id === accountId);
+  if (!account) return null;
+  account.externalRef = externalRef;
+  await persistAccountsContext(ctx.raw, ctx.accounts, ctx.dekBase64);
+  return account;
+}
+
+export async function deleteAccountsByIds(accountIds: string[]): Promise<number> {
+  const ctx = await readAccountsContext();
+  if (ctx.locked) throw new Error('Unlock 2fang vault first');
+  const idSet = new Set(accountIds);
+  const before = ctx.accounts.length;
+  ctx.accounts = ctx.accounts.filter((a) => !idSet.has(a.id));
+  const removed = before - ctx.accounts.length;
+  if (removed > 0) {
+    await persistAccountsContext(ctx.raw, ctx.accounts, ctx.dekBase64);
+  }
+  return removed;
 }
 
 export async function updateAccount(
@@ -582,9 +661,61 @@ export async function getRecentCopy(maxAgeMs = 120_000): Promise<RecentCopy | nu
 }
 
 export interface ImportSummary {
+  format?: ImportFormat;
   imported: number;
   skippedDuplicates: number;
   errors: Array<{ line: number; text: string; error: string }>;
+}
+
+/**
+ * Bulk-import accounts from .txt, Bitwarden JSON, Aegis/2FAS JSON, 1Password CSV, or LastPass CSV.
+ */
+export async function importMultiFormatFile(
+  content: string,
+  fileName = '',
+): Promise<ImportSummary> {
+  const ctx = await readAccountsContext();
+  if (ctx.locked) throw new Error('Unlock 2fang vault first');
+
+  const { format, entries, errors } = parseAnyImportFile(content, fileName);
+  const existingKeys = new Set(
+    ctx.accounts.filter((a) => a.secret).map((acc) => accountDedupeKey(acc)),
+  );
+  let imported = 0;
+  let skippedDuplicates = 0;
+
+  const newAccounts: Account[] = [];
+  for (const item of entries) {
+    const key = accountDedupeKey(item);
+    if (existingKeys.has(key)) {
+      // Even if secret already exists, enrich domains from password manager export!
+      const existing = ctx.accounts.find((a) => a.secret && accountDedupeKey(a) === key);
+      if (existing && item.domains.length > 0) {
+        for (const d of item.domains) {
+          if (!existing.domains.includes(d)) existing.domains.push(d);
+        }
+      }
+      skippedDuplicates += 1;
+      continue;
+    }
+    existingKeys.add(key);
+    newAccounts.push({
+      ...parsedToAccount(item),
+      domains: item.domains,
+    });
+    imported += 1;
+  }
+
+  if (newAccounts.length > 0 || skippedDuplicates > 0) {
+    ctx.accounts = [...newAccounts, ...ctx.accounts];
+    if (newAccounts.length > 0) {
+      ctx.raw.settings.changesSinceBackup =
+        (ctx.raw.settings.changesSinceBackup ?? 0) + newAccounts.length;
+    }
+    await persistAccountsContext(ctx.raw, ctx.accounts, ctx.dekBase64);
+  }
+
+  return { format, imported, skippedDuplicates, errors };
 }
 
 /**

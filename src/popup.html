@@ -259,15 +259,19 @@
               <h4>Backup, Import &amp; Export</h4>
               <span id="backup-nudge-badge" class="status-badge hidden">Unsaved</span>
             </div>
-            <p class="muted">Import/export standard <code>otpauth://</code> <code>.txt</code> files — or scan a Google Authenticator Transfer QR.</p>
+            <p class="muted">Import <code>.txt</code>, Bitwarden <code>.json</code>, 1Password/LastPass <code>.csv</code>, Aegis/2FAS, or Google Authenticator transfer QRs.</p>
             <div class="row-2">
-              <button id="btn-import-file" type="button" class="btn-secondary">Import .txt</button>
+              <button id="btn-import-file" type="button" class="btn-secondary">Import File</button>
               <button id="btn-export-file" type="button" class="btn-primary">Export .txt</button>
             </div>
-            <input id="import-file-input" type="file" accept=".txt,text/plain" class="hidden" />
+            <input id="import-file-input" type="file" accept=".txt,.json,.csv,text/plain,application/json,text/csv" class="hidden" />
             <div class="row-links">
+              <button id="btn-export-bitwarden" type="button" class="btn-link">Bitwarden .json</button>
+              <button id="btn-export-1password" type="button" class="btn-link">1Password .csv</button>
+              <button id="btn-toggle-paste-import" type="button" class="btn-link">Paste lines</button>
+            </div>
+            <div class="row-links" style="margin-top:2px">
               <button id="btn-copy-all-uris" type="button" class="btn-link">Copy all otpauth:// lines</button>
-              <button id="btn-toggle-paste-import" type="button" class="btn-link">Paste lines directly</button>
             </div>
             <div id="paste-import-box" class="paste-import hidden">
               <textarea id="paste-import-text" rows="4" placeholder="otpauth://totp/...&#10;otpauth-migration://offline?data=..." spellcheck="false"></textarea>
@@ -276,19 +280,41 @@
 
             <div class="bindings-section" style="margin-top: 10px">
               <div class="card-head-row">
-                <strong style="font-size: 12px">Auto-Backup to Google Drive / Folder</strong>
+                <strong style="font-size: 12px">Two-Way File Sync (Google Drive / Folder)</strong>
                 <span id="autobackup-status" class="status-badge">Not set</span>
               </div>
               <p class="muted" id="autobackup-desc" style="margin-top: 2px">
-                Pick a file inside your Google Drive, iCloud, Dropbox, or local folder. 2fang keeps it synced automatically whenever your accounts change.
+                Pick a file inside your Google Drive, iCloud, Dropbox, or local folder. Deletions in the file always ask for confirmation before removing any local code.
               </p>
               <div class="row-2">
                 <button id="btn-pick-autobackup" type="button" class="btn-secondary">Choose File</button>
-                <button id="btn-sync-autobackup" type="button" class="btn-secondary hidden">Sync Now</button>
+                <button id="btn-sync-autobackup" type="button" class="btn-secondary hidden">Two-Way Sync</button>
+              </div>
+              <div id="sync-confirm-box" class="warn-callout hidden" style="margin-top: 8px">
+                <strong id="sync-confirm-title" style="display:block;margin-bottom:4px"></strong>
+                <div id="sync-confirm-items" class="muted" style="color:#fde68a;margin-bottom:8px"></div>
+                <div class="row-2">
+                  <button id="btn-sync-keep-local" type="button" class="btn-secondary">Keep Local</button>
+                  <button id="btn-sync-confirm-delete" type="button" class="btn-danger">Delete Missing</button>
+                </div>
               </div>
               <div id="autobackup-clear-wrap" class="row-links hidden">
-                <button id="btn-clear-autobackup" type="button" class="btn-link" style="color: #94a0b3">Disconnect auto-backup file</button>
+                <button id="btn-clear-autobackup" type="button" class="btn-link" style="color: #94a0b3">Disconnect sync file</button>
               </div>
+            </div>
+          </div>
+
+          <!-- Bitwarden / 1Password Live Bridge Sync -->
+          <div class="card">
+            <div class="card-head-row">
+              <h4>Password Manager Sync</h4>
+              <span class="status-badge active">Bitwarden · 1Password</span>
+            </div>
+            <p class="muted">
+              Connect via the local <code>2fang-bridge</code> helper to merge existing 2fang codes into Bitwarden (with guided mapping) or use Bitwarden / 1Password as your live source of truth.
+            </p>
+            <div style="margin-top: 8px">
+              <button id="btn-open-pm-sync" type="button" class="btn-secondary">Open Password Manager Sync →</button>
             </div>
           </div>
 

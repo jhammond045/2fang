@@ -14,6 +14,7 @@ export interface FileSystemFileHandleLike {
   name: string;
   queryPermission?(opts?: { mode?: 'read' | 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>;
   requestPermission?(opts?: { mode?: 'read' | 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>;
+  getFile(): Promise<File>;
   createWritable(): Promise<FileSystemWritableLike>;
 }
 
@@ -100,6 +101,38 @@ export async function pickAndSyncAutoBackupFile(
   await writeAccountsToHandle(handle, accounts, true);
   await saveBackupHandle(handle);
   return { fileName: handle.name, writtenCount: accounts.length };
+}
+
+/**
+ * Read the text content of a saved FileSystemFileHandle safely (for two-way sync).
+ * Returns null if the file disappeared, was moved, or permission was denied.
+ */
+export async function readTextFromHandle(
+  handle: FileSystemFileHandleLike,
+  promptIfNeeded: boolean,
+): Promise<{ text: string } | { error: string }> {
+  try {
+    if (handle.queryPermission) {
+      let perm = await handle.queryPermission({ mode: 'read' });
+      if (perm !== 'granted') {
+        if (!promptIfNeeded || !handle.requestPermission) {
+          return { error: 'Permission required to read backup file' };
+        }
+        perm = await handle.requestPermission({ mode: 'read' });
+        if (perm !== 'granted') return { error: 'Read permission denied' };
+      }
+    }
+    const file = await handle.getFile();
+    const text = await file.text();
+    return { text };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Backup file could not be read (it may have been moved or deleted)',
+    };
+  }
 }
 
 /**

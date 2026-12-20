@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bitwarden &amp; 1Password Sync Guide — 2fang</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="./">
+          <img src="./icon.svg" width="30" height="30" alt="2fang logo" />
+          <span>2fang</span>
+        </a>
+        <div class="nav-links">
+          <a href="./">Home</a>
+          <a href="./agents.html">Browser Agents</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="https://github.com/jhammond045/2fang" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container legal-page">
+      <div class="eyebrow">Password Manager Integration</div>
+      <h1>Connect 2fang to Bitwarden or 1Password</h1>
+      <p class="lead">
+        Store your 2FA secrets in Bitwarden or 1Password while enjoying 2fang's low-friction DOM autofill, 6-box segmented filling, multi-account vertical picker, and "Not 2FA" field exclusions.
+      </p>
+
+      <h2>Two Ways to Sync</h2>
+      <ul class="check-list" style="margin-bottom: 18px">
+        <li><strong>Quick File Import / Export (No Helper Required):</strong> Export your Bitwarden <code>.json</code>, 1Password <code>.csv</code>, or LastPass <code>.csv</code> and drop it into <strong>2fang → Settings → Import File</strong>. 2fang imports both your OTP codes and your saved site domains automatically.</li>
+        <li><strong>Live Bridge Sync (<code>2fang-bridge</code>):</strong> Install the tiny local companion script below to either <strong>merge your existing 2fang codes into Bitwarden</strong> (with an interactive mapping &amp; confirmation screen) OR <strong>pull / read live codes directly from Bitwarden or 1Password</strong> as your source of truth.</li>
+      </ul>
+
+      <h2>macOS Setup (Bitwarden CLI — 3 Minutes)</h2>
+
+      <h3>Step 1: Install Bitwarden CLI and sign in</h3>
+      <pre><code>brew install bitwarden-cli
+bw login</code></pre>
+      <p><em>(Using a self-hosted Bitwarden / Vaultwarden server? Run <code>bw config server https://your-server.example</code> before <code>bw login</code>.)</em></p>
+
+      <h3>Step 2: Install <code>2fang-bridge</code></h3>
+      <p>
+        Open <strong>2fang → Settings → Open Password Manager Sync</strong> to copy your 32-character Extension ID, then run:
+      </p>
+      <pre><code>git clone https://github.com/jhammond045/2fang.git
+cd 2fang
+./bridge/install-macos.sh &lt;YOUR_EXTENSION_ID&gt;</code></pre>
+      <p>
+        The installer copies <code>2fang-bridge</code> to <code>~/.local/bin/2fang-bridge</code> (embedding your exact Node &amp; Homebrew paths so Chrome can always find <code>bw</code>) and registers it with Chrome's Native Messaging Hosts.
+      </p>
+
+      <h3>Step 3: Connect, Unlock &amp; Choose Your Workflow</h3>
+      <ol class="simple-steps" style="margin-bottom: 18px">
+        <li>In 2fang's <strong>Password Manager Sync</strong> tab, click <strong>Connect &amp; Check Status</strong> and approve Chrome's optional Native Messaging permission.</li>
+        <li>Unlock Bitwarden CLI (either paste the token from <code>bw unlock --raw</code> or unlock directly in the Sync tab — the session token stays strictly in Chrome RAM and clears when you close Chrome).</li>
+        <li>
+          <strong>Merge existing 2fang codes → Bitwarden:</strong> Open the <em>Merge 2fang → Bitwarden</em> tab. 2fang automatically correlates each local OTP to the best matching Bitwarden login (preferring exact site + username matches and the <strong>most recently updated login</strong> per site). Review or change any dropdown, confirm any overwrites, and click <strong>Confirm &amp; Merge to Bitwarden</strong>.
+        </li>
+        <li>
+          <strong>Pull / Live Source-of-Truth (Bitwarden → 2fang):</strong> Open the <em>Pull from Vault → 2fang</em> tab and choose either <em>Offline Hybrid</em> (fast local copies) or <em>Live Source-of-Truth Mode</em> (zero secrets stored in Chrome — 2fang asks Bitwarden for live 6-digit codes on demand while keeping your remembered DOM field bindings).
+        </li>
+      </ol>
+
+      <h2>macOS Setup (1Password CLI)</h2>
+      <pre><code>brew install --cask 1password-cli
+./bridge/install-macos.sh &lt;YOUR_EXTENSION_ID&gt;</code></pre>
+      <p>
+        Enable <strong>1Password → Settings → Developer → Integrate with 1Password CLI</strong> so 2fang's live OTP requests automatically use Touch ID.
+      </p>
+
+      <h2>Windows Setup <em>(Untested)</em></h2>
+      <p>
+        Windows support is included for convenience and has not yet been tested end-to-end on Windows hardware:
+      </p>
+      <pre><code>winget install Bitwarden.CLI
+bw login
+.\bridge\install-windows.ps1 -ExtensionId &lt;YOUR_EXTENSION_ID&gt;</code></pre>
+
+      <h2>Security Guarantees</h2>
+      <ul class="check-list">
+        <li><strong>No Passwords Ever Exposed:</strong> <code>2fang-bridge</code> strips passwords, notes, cards, and identities before anything leaves the helper process — only login names, usernames, URLs, revision dates, and OTP fields/codes are ever returned.</li>
+        <li><strong>No Open Network Ports:</strong> Uses Chrome's built-in stdin/stdout Native Messaging protocol locked strictly to your extension ID.</li>
+        <li><strong>Non-Destructive Merge:</strong> When attaching an OTP to an existing Bitwarden login, <code>2fang-bridge</code> preserves your password, notes, custom fields, and URIs untouched — and never overwrites an existing OTP without your explicit checkbox confirmation.</li>
+      </ul>
+    </main>
+  </body>
+</html>

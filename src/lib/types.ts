@@ -47,12 +47,21 @@ export interface ExcludedField {
   createdAt: number;
 }
 
+export type ExternalProvider = 'bitwarden' | 'onepassword';
+
+export interface ExternalVaultRef {
+  provider: ExternalProvider;
+  itemId: string;
+  itemName?: string;
+}
+
 export interface Account {
   id: string;
   type: OtpType;
   issuer: string;
   label: string;
-  secret: string; // Uppercase Base32 without padding/spaces
+  /** Uppercase Base32 without padding/spaces. May be empty when backed strictly by externalRef live source-of-truth! */
+  secret: string;
   algorithm: OtpAlgorithm;
   digits: number;
   period: number; // Seconds, for TOTP (default 30)
@@ -61,6 +70,8 @@ export interface Account {
   domains: string[];
   /** Remembered DOM element bindings for auto-fill & click-to-fill */
   bindings: FieldBinding[];
+  /** Optional link to an external password manager item (Bitwarden / 1Password) */
+  externalRef?: ExternalVaultRef;
   createdAt: number;
   lastUsedAt?: number;
 }
@@ -82,6 +93,10 @@ export interface Settings {
   lastBackupAt?: number;
   /** Number of account changes since the last backup */
   changesSinceBackup?: number;
+  /** Dedupe keys present at the last successful two-way file sync (used to detect deletions safely) */
+  lastSyncedFileKeys?: string[];
+  /** Preferred external vault provider when using 2fang-bridge */
+  externalProvider?: ExternalProvider;
 }
 
 export interface WrappedKeyBlob {

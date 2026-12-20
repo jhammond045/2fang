@@ -2,14 +2,22 @@ import {
   clearBackupHandle,
   getSavedBackupHandle,
   pickAndSyncAutoBackupFile,
+  readTextFromHandle,
   supportsFileSystemBackup,
   trySilentAutoBackupSync,
   writeAccountsToHandle,
 } from '../lib/backup.ts';
 import { parseWebUrl, scoreAccountForPage } from '../lib/domain.ts';
+import {
+  exportBitwardenJson,
+  exportOnePasswordCsv,
+  parseAnyImportFile,
+  type ImportedEntry,
+} from '../lib/importers.ts';
 import { sendToBackground, type ContentRequest } from '../lib/messages.ts';
 import { formatCodeForDisplay, generateAccountCode, isValidBase32 } from '../lib/otp.ts';
 import {
+  accountDedupeKey,
   exportOtpAuthTxt,
   parseAnyOtpAuthUri,
   parseOtpAuthUri,
@@ -20,13 +28,14 @@ import {
   addAccount,
   addAccountsBatch,
   deleteAccount,
+  deleteAccountsByIds,
   disableVaultPasscode,
   enableVaultPasscode,
   getAccounts,
   getExcludedFields,
   getSettings,
   getVaultStatus,
-  importOtpAuthTxt,
+  importMultiFormatFile,
   incrementHotpCounter,
   lockVault,
   markAccountUsed,
@@ -41,6 +50,7 @@ import {
   updateAccount,
   updateSettings,
 } from '../lib/storage.ts';
+import { computeSafeFileSyncPlan, type SafeFileSyncPlan } from '../lib/sync.ts';
 import type {
   Account,
   ExcludedField,
@@ -80,6 +90,7 @@ let searchQuery = '';
 let tickTimer: number | null = null;
 let currentDetailAccountId: string | null = null;
 let activeView: ViewName = 'main';
+let pendingFileSyncPlan: SafeFileSyncPlan | null = null;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -301,10 +312,36 @@ async function renderAutoBackupPanel(): Promise<void> {
   clearWrap.classList.remove('hidden');
 }
 
+async function resolveDisplayCode(
+  account: Account,
+): Promise<{ code: string; remaining: number; period: number }> {
+  if (account.secret) {
+    return generateAccountCode(account);
+  }
+  if (account.externalRef) {
+    const resp = await sendToBackground<{
+      ok: boolean;
+      code?: string;
+      remaining?: number;
+      period?: number;
+    }>({ type: 'GENERATE_CODE', accountId: account.id });
+    if (resp?.ok && resp.code) {
+      return {
+        code: resp.code,
+        remaining: resp.remaining ?? 30,
+        period: resp.period ?? 30,
+      };
+    }
+    return { code: 'LOCKED', remaining: 0, period: 0 };
+  }
+  return { code: '------', remaining: 0, period: 0 };
+}
+
 async function triggerSilentBackupIfConfigured(): Promise<void> {
   const res = await trySilentAutoBackupSync(accounts);
   if (res.synced) {
-    settings = await recordBackupCompleted();
+    const keys = accounts.filter((a) => a.secret).map((a) => accountDedupeKey(a));
+    settings = await recordBackupCompleted(keys);
     await renderAutoBackupPanel();
   }
 }
@@ -392,7 +429,7 @@ async function buildRankedAccounts(): Promise<RankedAccount[]> {
       const { score, bestBinding } = activeTab.host
         ? scoreAccountForPage(account, activeTab.host, activeTab.pathname ?? '/')
         : { score: 0, bestBinding: undefined };
-      const { code, remaining, period } = await generateAccountCode(account);
+      const { code, remaining, period } = await resolveDisplayCode(account);
       return { account, score, bestBinding, code, remaining, period };
     }),
   );
@@ -485,6 +522,14 @@ function createAccountCard(item: RankedAccount, isMatched: boolean, index: numbe
     chip.textContent = bestBinding.autoFill ? 'Auto-fill' : 'Remembered';
     chip.title = `Remembered input on ${bestBinding.host}`;
     issuerRow.appendChild(chip);
+  } else if (account.externalRef) {
+    const chip = document.createElement('span');
+    chip.className = 'binding-chip';
+    chip.textContent = account.externalRef.provider === 'bitwarden' ? 'Bitwarden' : '1Password';
+    chip.title = account.secret
+      ? `Linked to ${account.externalRef.provider}`
+      : `Live source-of-truth from ${account.externalRef.provider}`;
+    issuerRow.appendChild(chip);
   }
 
   meta.appendChild(issuerRow);
@@ -543,11 +588,15 @@ function createAccountCard(item: RankedAccount, isMatched: boolean, index: numbe
 
   codeBtn.append(codeVal, copiedTag);
   codeBtn.addEventListener('click', async () => {
-    const fresh = await generateAccountCode(account);
+    const fresh = await resolveDisplayCode(account);
+    if (!/^\d{4,10}$/.test(fresh.code)) {
+      showBanner('Unlock Bitwarden/1Password in Password Manager Sync first', { tone: 'info' });
+      return;
+    }
     await navigator.clipboard.writeText(fresh.code);
     await recordRecentCopy(account.id, fresh.code);
     await markAccountUsed(account.id);
-    if (account.type === 'hotp') {
+    if (account.type === 'hotp' && account.secret) {
       await incrementHotpCounter(account.id);
       accounts = await getAccounts();
       await renderAccountList();
@@ -616,7 +665,7 @@ function startTicker(): void {
     for (const card of cards) {
       const id = card.dataset.accountId;
       const account = accounts.find((a) => a.id === id);
-      if (!account || account.type !== 'totp') continue;
+      if (!account || account.type !== 'totp' || !account.secret) continue;
 
       const { code, remaining, period } = await generateAccountCode(account);
       const codeEl = card.querySelector<HTMLElement>('[data-role="code"]');
@@ -648,7 +697,11 @@ async function fillAccountOnPage(account: Account, binding?: FieldBinding): Prom
     return;
   }
 
-  const { code } = await generateAccountCode(account);
+  const { code } = await resolveDisplayCode(account);
+  if (!/^\d{4,10}$/.test(code)) {
+    showBanner('External vault locked — unlock in Password Manager Sync', { tone: 'error' });
+    return;
+  }
   const resp = (await chrome.tabs.sendMessage(activeTab.tabId, {
     type: 'FILL_ACCOUNT_CODE',
     accountId: account.id,
@@ -684,7 +737,11 @@ async function startFieldPickerForAccount(account: Account): Promise<void> {
     showBanner('Cannot pick fields on this page', { tone: 'error' });
     return;
   }
-  const { code } = await generateAccountCode(account);
+  const { code } = await resolveDisplayCode(account);
+  if (!/^\d{4,10}$/.test(code)) {
+    showBanner('External vault locked — unlock in Password Manager Sync', { tone: 'error' });
+    return;
+  }
   await chrome.tabs.sendMessage(activeTab.tabId, {
     type: 'START_FIELD_PICKER',
     accountId: account.id,
@@ -877,8 +934,8 @@ function renderDetailBindings(account: Account): void {
   }
 }
 
-function downloadTxtFile(filename: string, content: string): void {
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+function downloadTextFile(filename: string, content: string, mime = 'text/plain;charset=utf-8'): void {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -887,14 +944,17 @@ function downloadTxtFile(filename: string, content: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function handleImportContent(text: string): Promise<void> {
-  const summary = await importOtpAuthTxt(text);
+async function handleImportContent(text: string, fileName = ''): Promise<void> {
+  const summary = await importMultiFormatFile(text, fileName);
   accounts = await getAccounts();
   await triggerSilentBackupIfConfigured();
   await renderAccountList();
 
   const parts: string[] = [];
   parts.push(`Imported ${summary.imported} account${summary.imported === 1 ? '' : 's'}`);
+  if (summary.format && summary.format !== 'txt') {
+    parts.push(`(${summary.format})`);
+  }
   if (summary.skippedDuplicates > 0) {
     parts.push(`${summary.skippedDuplicates} duplicate${summary.skippedDuplicates === 1 ? '' : 's'} skipped`);
   }
@@ -1247,37 +1307,80 @@ function bindEvents(): void {
     const file = fileInput.files?.[0];
     if (!file) return;
     const text = await file.text();
+    const name = file.name;
     fileInput.value = '';
-    await handleImportContent(text);
+    try {
+      await handleImportContent(text, name);
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : 'Import failed', { tone: 'error' });
+    }
   });
 
   $('btn-export-file').addEventListener('click', async () => {
-    if (accounts.length === 0) {
-      showBanner('No accounts to export yet', { tone: 'info' });
+    const exportable = accounts.filter((a) => Boolean(a.secret));
+    if (exportable.length === 0) {
+      showBanner('No local accounts to export yet', { tone: 'info' });
       return;
     }
-    const content = exportOtpAuthTxt(accounts);
+    const content = exportOtpAuthTxt(exportable);
     const date = new Date().toISOString().slice(0, 10);
-    downloadTxtFile(`2fang-otpauth-${date}.txt`, content);
-    settings = await recordBackupCompleted();
+    downloadTextFile(`2fang-otpauth-${date}.txt`, content);
+    settings = await recordBackupCompleted(exportable.map((a) => accountDedupeKey(a)));
     await renderAutoBackupPanel();
-    showBanner(`Exported ${accounts.length} otpauth:// address${accounts.length === 1 ? '' : 'es'}`, {
+    showBanner(`Exported ${exportable.length} otpauth:// address${exportable.length === 1 ? '' : 'es'}`, {
       tone: 'success',
     });
   });
 
-  // Auto-Backup to Google Drive / iCloud / Local Folder
+  $('btn-export-bitwarden').addEventListener('click', async () => {
+    const exportable = accounts.filter((a) => Boolean(a.secret));
+    if (exportable.length === 0) {
+      showBanner('No local accounts to export yet', { tone: 'info' });
+      return;
+    }
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTextFile(
+      `2fang-bitwarden-${date}.json`,
+      exportBitwardenJson(exportable),
+      'application/json;charset=utf-8',
+    );
+    settings = await recordBackupCompleted(exportable.map((a) => accountDedupeKey(a)));
+    await renderAutoBackupPanel();
+    showBanner(`Exported ${exportable.length} accounts as Bitwarden JSON`, { tone: 'success' });
+  });
+
+  $('btn-export-1password').addEventListener('click', async () => {
+    const exportable = accounts.filter((a) => Boolean(a.secret));
+    if (exportable.length === 0) {
+      showBanner('No local accounts to export yet', { tone: 'info' });
+      return;
+    }
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTextFile(
+      `2fang-1password-${date}.csv`,
+      exportOnePasswordCsv(exportable),
+      'text/csv;charset=utf-8',
+    );
+    settings = await recordBackupCompleted(exportable.map((a) => accountDedupeKey(a)));
+    await renderAutoBackupPanel();
+    showBanner(`Exported ${exportable.length} accounts as 1Password CSV`, { tone: 'success' });
+  });
+
+  // Safe Two-Way File Sync (Google Drive / iCloud / Local Folder)
   $('btn-pick-autobackup').addEventListener('click', async () => {
     try {
-      const { fileName, writtenCount } = await pickAndSyncAutoBackupFile(accounts);
-      settings = await recordBackupCompleted();
+      const exportable = accounts.filter((a) => Boolean(a.secret));
+      const { fileName, writtenCount } = await pickAndSyncAutoBackupFile(exportable);
+      settings = await recordBackupCompleted(exportable.map((a) => accountDedupeKey(a)));
+      $('sync-confirm-box').classList.add('hidden');
+      pendingFileSyncPlan = null;
       await renderAutoBackupPanel();
-      showBanner(`Auto-backup linked to ${fileName} (${writtenCount} accounts synced)`, {
+      showBanner(`Sync file set to ${fileName} (${writtenCount} accounts written)`, {
         tone: 'success',
       });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      showBanner(err instanceof Error ? err.message : 'Could not set backup file', {
+      showBanner(err instanceof Error ? err.message : 'Could not set sync file', {
         tone: 'error',
       });
     }
@@ -1286,24 +1389,114 @@ function bindEvents(): void {
   $('btn-sync-autobackup').addEventListener('click', async () => {
     const handle = await getSavedBackupHandle();
     if (!handle) return;
-    try {
-      const ok = await writeAccountsToHandle(handle, accounts, true);
-      if (ok) {
-        settings = await recordBackupCompleted();
-        await renderAutoBackupPanel();
-        showBanner(`Synced ${accounts.length} accounts to ${handle.name}`, { tone: 'success' });
-      } else {
-        showBanner('Write permission not granted for backup file', { tone: 'error' });
-      }
-    } catch (err) {
-      showBanner(err instanceof Error ? err.message : 'Sync failed', { tone: 'error' });
+    const readRes = await readTextFromHandle(handle, true);
+    if ('error' in readRes) {
+      // File disappeared or unreadable — NEVER delete local accounts!
+      showBanner(`${readRes.error}. Local accounts were kept safe.`, { tone: 'error' });
+      return;
     }
+
+    let fileEntries: ImportedEntry[] = [];
+    try {
+      fileEntries = parseAnyImportFile(readRes.text, handle.name).entries;
+    } catch {
+      fileEntries = [];
+    }
+
+    const plan = computeSafeFileSyncPlan(
+      accounts,
+      fileEntries,
+      settings.lastSyncedFileKeys ?? [],
+    );
+
+    if (plan.status === 'file_empty_or_truncated' || plan.status === 'confirm_deletions') {
+      pendingFileSyncPlan = plan;
+      $('sync-confirm-title').textContent = plan.summary;
+      const names = plan.missingFromFile
+        .slice(0, 6)
+        .map((a) => `• ${a.issuer ? `${a.issuer} (${a.label})` : a.label}`)
+        .join('\n');
+      const more =
+        plan.missingFromFile.length > 6 ? `\n…and ${plan.missingFromFile.length - 6} more` : '';
+      $('sync-confirm-items').textContent = `${names}${more}`;
+      $('sync-confirm-items').style.whiteSpace = 'pre-line';
+      $('sync-confirm-box').classList.remove('hidden');
+      $('btn-sync-confirm-delete').classList.toggle(
+        'hidden',
+        plan.status === 'file_empty_or_truncated',
+      );
+      showBanner('Confirmation required before applying file deletions', { tone: 'info' });
+      return;
+    }
+
+    // Safe additive merge + write back!
+    if (plan.toAdd.length > 0) {
+      await addAccountsBatch(plan.toAdd);
+      accounts = await getAccounts();
+      await renderAccountList();
+    }
+    const exportable = accounts.filter((a) => Boolean(a.secret));
+    await writeAccountsToHandle(handle, exportable, true);
+    settings = await recordBackupCompleted(exportable.map((a) => accountDedupeKey(a)));
+    $('sync-confirm-box').classList.add('hidden');
+    await renderAutoBackupPanel();
+    showBanner(
+      plan.toAdd.length > 0
+        ? `Synced ${handle.name}: imported ${plan.toAdd.length} new account${plan.toAdd.length === 1 ? '' : 's'}`
+        : `Synced ${exportable.length} accounts with ${handle.name}`,
+      { tone: 'success' },
+    );
+  });
+
+  $('btn-sync-keep-local').addEventListener('click', async () => {
+    const handle = await getSavedBackupHandle();
+    if (!handle) return;
+    if (pendingFileSyncPlan && pendingFileSyncPlan.toAdd.length > 0) {
+      await addAccountsBatch(pendingFileSyncPlan.toAdd);
+      accounts = await getAccounts();
+      await renderAccountList();
+    }
+    const exportable = accounts.filter((a) => Boolean(a.secret));
+    await writeAccountsToHandle(handle, exportable, true);
+    settings = await recordBackupCompleted(exportable.map((a) => accountDedupeKey(a)));
+    pendingFileSyncPlan = null;
+    $('sync-confirm-box').classList.add('hidden');
+    await renderAutoBackupPanel();
+    showBanner(`Kept all local accounts and rewrote ${handle.name}`, { tone: 'success' });
+  });
+
+  $('btn-sync-confirm-delete').addEventListener('click', async () => {
+    const handle = await getSavedBackupHandle();
+    if (!handle || !pendingFileSyncPlan) return;
+    const idsToDelete = pendingFileSyncPlan.missingFromFile.map((a) => a.id);
+    if (pendingFileSyncPlan.toAdd.length > 0) {
+      await addAccountsBatch(pendingFileSyncPlan.toAdd);
+    }
+    const deleted = await deleteAccountsByIds(idsToDelete);
+    accounts = await getAccounts();
+    await renderAccountList();
+    const exportable = accounts.filter((a) => Boolean(a.secret));
+    await writeAccountsToHandle(handle, exportable, true);
+    settings = await recordBackupCompleted(exportable.map((a) => accountDedupeKey(a)));
+    pendingFileSyncPlan = null;
+    $('sync-confirm-box').classList.add('hidden');
+    await renderAutoBackupPanel();
+    showBanner(`Deleted ${deleted} removed account${deleted === 1 ? '' : 's'} and synced ${handle.name}`, {
+      tone: 'info',
+    });
   });
 
   $('btn-clear-autobackup').addEventListener('click', async () => {
     await clearBackupHandle();
+    pendingFileSyncPlan = null;
+    $('sync-confirm-box').classList.add('hidden');
     await renderAutoBackupPanel();
-    showBanner('Disconnected auto-backup file', { tone: 'info', durationMs: 2500 });
+    showBanner('Disconnected sync file', { tone: 'info', durationMs: 2500 });
+  });
+
+  $('btn-open-pm-sync').addEventListener('click', async () => {
+    await sendToBackground({ type: 'OPEN_SYNC' });
+    window.close();
   });
 
   $('btn-copy-all-uris').addEventListener('click', async () => {

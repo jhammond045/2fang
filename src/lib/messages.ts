@@ -22,6 +22,7 @@ export type BackgroundRequest =
   | { type: 'ADD_OTPAUTH_URI'; uri: string; domain?: string }
   | { type: 'OPEN_CAMERA_SCANNER'; domain?: string; tabId?: number }
   | { type: 'OPEN_WELCOME' }
+  | { type: 'OPEN_SYNC' }
   | { type: 'START_PAGE_REGION_SCAN'; tabId: number; domain?: string }
   | { type: 'SCAN_CAPTURED_REGION'; rect: CropRect; domain?: string }
   | { type: 'GET_SETTINGS' };

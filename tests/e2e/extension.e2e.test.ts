@@ -788,4 +788,45 @@ describe('2fang Chrome MV3 Extension — Real Browser E2E Suite', () => {
     expect(await pageBridge.getAttribute('#multi-otp', 'data-twofang-status')).toBe('filled');
     await pageBridge.close();
   });
+
+  it('14. Bitwarden JSON import preserves site domains & Password Manager Sync page renders extension ID', async () => {
+    await seedAccounts([]);
+    const bwFile = path.join(userDataDir, 'bitwarden-export.json');
+    fs.writeFileSync(
+      bwFile,
+      JSON.stringify({
+        encrypted: false,
+        items: [
+          {
+            type: 1,
+            name: 'GitHub BW',
+            login: {
+              username: 'bw-user@example.com',
+              totp: SECRET_A,
+              uris: [{ uri: 'https://github.localhost/login' }],
+            },
+          },
+        ],
+      }),
+    );
+
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.click('#btn-settings');
+    await popup.setInputFiles('#import-file-input', bwFile);
+    await popup.waitForSelector('.account-card');
+
+    const stored = await readStoredState();
+    expect(stored.accounts).toHaveLength(1);
+    expect(stored.accounts[0].issuer).toBe('GitHub BW');
+    expect(stored.accounts[0].domains).toContain('github.localhost');
+    await popup.close();
+
+    // Verify sync.html opens cleanly and displays the exact loaded Chrome Extension ID
+    const syncPage = await context.newPage();
+    await syncPage.goto(`chrome-extension://${extensionId}/sync.html`);
+    expect(await syncPage.textContent('#ext-id-code')).toBe(extensionId);
+    expect(await syncPage.textContent('#install-cmd-code')).toContain(`./bridge/install-macos.sh ${extensionId}`);
+    await syncPage.close();
+  });
 });

@@ -45,6 +45,7 @@ async function buildPages() {
           popup: path.join(rootDir, 'src', 'popup.html'),
           scanner: path.join(rootDir, 'src', 'scanner.html'),
           welcome: path.join(rootDir, 'src', 'welcome.html'),
+          sync: path.join(rootDir, 'src', 'sync.html'),
         },
         output: {
           entryFileNames: 'assets/[name].js',

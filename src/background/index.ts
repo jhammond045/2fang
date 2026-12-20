@@ -1,6 +1,8 @@
+import { fetchExternalLiveTotp } from '../lib/bridge.ts';
 import { normalizeHost, parseWebUrl } from '../lib/domain.ts';
 import type { BackgroundRequest, BackgroundResponse, ContentRequest } from '../lib/messages.ts';
 import { generateAccountCode } from '../lib/otp.ts';
+import type { Account } from '../lib/types.ts';
 import { parseAnyOtpAuthUri } from '../lib/otpauth.ts';
 import { scanScreenshotForOtpAuth } from '../lib/qr.ts';
 import {
@@ -51,6 +53,18 @@ chrome.runtime.onInstalled.addListener((details) => {
 chrome.runtime.onStartup.addListener(() => {
   setupContextMenus();
 });
+
+async function resolveAccountCode(
+  account: Account,
+): Promise<{ code: string; remaining: number; period: number }> {
+  if (account.secret) {
+    return generateAccountCode(account);
+  }
+  if (account.externalRef) {
+    return fetchExternalLiveTotp(account.externalRef.provider, account.externalRef.itemId);
+  }
+  throw new Error('Account has neither a local secret nor an external vault link');
+}
 
 /**
  * Update toolbar badge for a tab based on matching 2fang accounts (or locked state).
@@ -223,7 +237,7 @@ async function triggerQuickFill(tab: chrome.tabs.Tab): Promise<void> {
 
   const best = matches[0];
   const settings = await getSettings();
-  const { code } = await generateAccountCode(best.account);
+  const { code } = await resolveAccountCode(best.account);
 
   const response = (await chrome.tabs.sendMessage(tab.id, {
     type: 'FILL_ACCOUNT_CODE',
@@ -290,19 +304,22 @@ async function handleMessage(
         return { ok: true, matches: [], excludedFields, settings, locked: true };
       }
       const rawMatches = await findAccountsForPage(message.host, message.pathname);
-      const matches: SiteAccountMatch[] = await Promise.all(
-        rawMatches.map(async ({ account, score, bestBinding }) => {
-          const { code, remaining, period } = await generateAccountCode(account);
-          return {
+      const matches: SiteAccountMatch[] = [];
+      for (const { account, score, bestBinding } of rawMatches) {
+        try {
+          const { code, remaining, period } = await resolveAccountCode(account);
+          matches.push({
             account,
             code,
             remaining,
             period,
             score,
             binding: bestBinding,
-          };
-        }),
-      );
+          });
+        } catch {
+          // If an external vault (e.g. Bitwarden CLI) is locked/unavailable, skip without crashing other accounts
+        }
+      }
       return { ok: true, matches, excludedFields, settings, locked: false };
     }
 
@@ -310,8 +327,8 @@ async function handleMessage(
       const accounts = await getAccounts();
       const account = accounts.find((a) => a.id === message.accountId);
       if (!account) return { ok: false, error: 'Account not found or vault locked' };
-      const { code, remaining, period } = await generateAccountCode(account);
-      if (message.consumeHotp && account.type === 'hotp') {
+      const { code, remaining, period } = await resolveAccountCode(account);
+      if (message.consumeHotp && account.type === 'hotp' && account.secret) {
         await incrementHotpCounter(account.id);
       }
       return { ok: true, code, remaining, period };
@@ -370,6 +387,7 @@ async function handleMessage(
       if (!matchedAccount) {
         const now = Date.now();
         for (const acc of accounts) {
+          if (!acc.secret) continue;
           const cur = await generateAccountCode(acc, now);
           if (cur.code === cleanedCode) {
             matchedAccount = acc;
@@ -469,6 +487,12 @@ async function handleMessage(
 
     case 'OPEN_WELCOME': {
       const url = chrome.runtime.getURL('welcome.html');
+      await chrome.tabs.create({ url });
+      return { ok: true };
+    }
+
+    case 'OPEN_SYNC': {
+      const url = chrome.runtime.getURL('sync.html');
       await chrome.tabs.create({ url });
       return { ok: true };
     }
