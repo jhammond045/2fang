@@ -101,8 +101,10 @@ See [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md) for full details.
 
 ```bash
 npm run typecheck   # Strict TypeScript check
-npm test            # Vitest suite (RFC OTP vectors, AES-GCM vault, otpauth://, domain & DOM selector tests)
+npm test            # Vitest unit suite (RFC OTP vectors, AES-GCM vault, otpauth://, domain & DOM selector tests)
+npm run test:e2e    # Real-Chromium Playwright E2E suite testing the built MV3 extension across 11 2FA form flows
 npm run build       # Build unpacked extension to dist/
+npm run store-assets # Regenerate Chrome Web Store 24-bit RGB screenshots & promo tiles
 npm run package     # Typecheck + test + build + zip for Chrome Web Store
 ```
 

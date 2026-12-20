@@ -18,6 +18,7 @@
     "store-assets": "node scripts/generate-store-assets.mjs",
     "package": "npm run typecheck && npm test && npm run build && node scripts/package.mjs",
     "test": "vitest run",
+    "test:e2e": "npm run build && vitest run --config vitest.e2e.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
@@ -29,7 +30,10 @@
     "@types/chrome": "^0.1.33",
     "@types/jsdom": "^28.0.0",
     "@types/node": "^25.5.0",
+    "@types/qrcode": "^1.5.6",
     "jsdom": "^28.1.0",
+    "playwright-core": "^1.66.1",
+    "qrcode": "^1.5.4",
     "typescript": "^5.9.3",
     "vite": "^8.0.0",
     "vitest": "^4.1.0"

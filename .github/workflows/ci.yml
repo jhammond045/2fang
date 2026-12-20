@@ -19,3 +19,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Install Chromium for E2E extension tests
+        run: npx playwright-core install chromium --with-deps
+      - name: Run real-browser E2E test suite
+        run: npm run test:e2e
