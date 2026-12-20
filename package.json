@@ -15,6 +15,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "store-assets": "node scripts/generate-store-assets.mjs",
     "package": "npm run typecheck && npm test && npm run build && node scripts/package.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
