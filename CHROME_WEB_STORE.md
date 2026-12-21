@@ -42,6 +42,7 @@ This runs typechecking, unit tests, builds `dist/`, and outputs `release/2fang-v
 - **`contextMenus`:** Adds convenient right-click actions ("Scan QR code with 2fang" and "Fill 2FA code with 2fang").
 - **`tabs`:** Reads the active tab's hostname to match saved 2FA accounts for the current site, show the matching-account badge count, and pass the originating site to the camera scanner window.
 - **`host_permissions` (`<all_urls>`):** Required so the content script can detect and auto-fill user-remembered 2FA input fields on any website the user configures 2FA for, and capture QR codes from the active tab on demand.
+- **`nativeMessaging` (optional permission):** Declared as an optional permission and never requested unless the user explicitly enables Password Manager Sync (Bitwarden or 1Password). When granted, it communicates solely with a user-installed local companion script (`2fang-bridge`) over local stdin/stdout so the user can import/merge OTP entries or fetch live 2FA codes from their local Bitwarden CLI (`bw`) or 1Password CLI (`op`) without sending any data over the network.
 
 ## 4. Privacy Practices Declarations
 
