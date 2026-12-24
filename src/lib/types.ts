@@ -81,6 +81,8 @@ export interface Settings {
   autoFillByDefault: boolean;
   /** Show inline click-to-fill pill next to matching/detected OTP fields */
   showInlineBadge: boolean;
+  /** Hide the inline pill once its OTP field holds a complete code */
+  hidePillWhenFilled: boolean;
   /** Automatically learn DOM element when user pastes a recently copied 2fang code */
   autoLearnOnPaste: boolean;
   /** Opt-in mode for Playwright / Chrome DevTools MCP browser-driving agents */

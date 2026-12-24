@@ -81,6 +81,7 @@ let vaultStatus: VaultStatus = {
 let settings: Settings = {
   autoFillByDefault: true,
   showInlineBadge: true,
+  hidePillWhenFilled: true,
   autoLearnOnPaste: true,
   agentMode: false,
   autoLockMinutes: 60,
@@ -266,6 +267,7 @@ async function loadState(preserveView = false): Promise<void> {
 function renderSettingsControls(): void {
   $<HTMLInputElement>('set-autofill').checked = settings.autoFillByDefault;
   $<HTMLInputElement>('set-inline-badge').checked = settings.showInlineBadge;
+  $<HTMLInputElement>('set-hide-filled').checked = settings.hidePillWhenFilled;
   $<HTMLInputElement>('set-learn-paste').checked = settings.autoLearnOnPaste;
   $<HTMLInputElement>('set-agent-mode').checked = Boolean(settings.agentMode);
   $<HTMLSelectElement>('set-autolock').value = String(settings.autoLockMinutes);
@@ -1532,6 +1534,13 @@ function bindEvents(): void {
     settings = await updateSettings({
       showInlineBadge: (e.target as HTMLInputElement).checked,
     });
+  });
+
+  $<HTMLInputElement>('set-hide-filled').addEventListener('change', async (e) => {
+    settings = await updateSettings({
+      hidePillWhenFilled: (e.target as HTMLInputElement).checked,
+    });
+    await refreshActiveTabBindings();
   });
 
   $<HTMLInputElement>('set-learn-paste').addEventListener('change', async (e) => {

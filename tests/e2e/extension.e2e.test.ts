@@ -829,4 +829,58 @@ describe('2fang Chrome MV3 Extension — Real Browser E2E Suite', () => {
     expect(await syncPage.textContent('#install-cmd-code')).toContain(`./bridge/install-macos.sh ${extensionId}`);
     await syncPage.close();
   });
+
+  it('15. Pill hides once the field is filled (default), returns when cleared, and stays when the setting is off', async () => {
+    const account = {
+      id: 'hide-1',
+      issuer: 'GitHub',
+      label: 'hide@dev.io',
+      secret: SECRET_A,
+      domains: ['github.localhost'],
+    };
+    // seedAccounts omits hidePillWhenFilled, so this also covers existing users picking up the default
+    await seedAccounts([account]);
+    const page = await openFixturePage('github', '/single');
+    const pill = page.locator('#twofang-ui-host >> .tf-pill');
+    await pill.waitFor({ state: 'visible', timeout: 8_000 });
+
+    // Typing by hand: visible while partial, hidden when complete, back when cleared
+    await page.focus('#app_totp');
+    await page.keyboard.type('12345');
+    expect(await pill.count()).toBe(1);
+    await page.keyboard.type('6');
+    await pill.waitFor({ state: 'detached', timeout: 2_000 });
+    await page.fill('#app_totp', '');
+    await pill.waitFor({ state: 'visible', timeout: 2_000 });
+
+    // Click-to-fill: hides, stays hidden, and still remembers the field
+    await pill.locator('.tf-pill-btn').click();
+    await expect.poll(async () => (await readStoredState()).accounts[0].bindings.length).toBe(1);
+    await page.waitForTimeout(500);
+    expect(await page.inputValue('#app_totp')).toMatch(/^\d{6}$/);
+    expect(await pill.count()).toBe(0);
+
+    // Auto-fill on reload: no pill left behind
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('input[data-twofang-status="filled"]', { timeout: 8_000 });
+    await page.waitForTimeout(500);
+    expect(await pill.count()).toBe(0);
+    await page.close();
+
+    // Turn it off through the real Settings toggle: "Filled" pill stays, as before
+    await seedAccounts([account]);
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.click('#btn-settings');
+    expect(await popup.isChecked('#set-hide-filled')).toBe(true);
+    await popup.uncheck('#set-hide-filled');
+    await expect.poll(async () => (await readStoredState()).settings.hidePillWhenFilled).toBe(false);
+    await popup.close();
+
+    const pageOff = await openFixturePage('github', '/single');
+    const pillOff = pageOff.locator('#twofang-ui-host >> .tf-pill');
+    await pillOff.locator('.tf-pill-btn').click({ timeout: 8_000 });
+    await pillOff.locator('.tf-status-tag').waitFor({ state: 'visible', timeout: 5_000 });
+    await pageOff.close();
+  });
 });

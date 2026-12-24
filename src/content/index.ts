@@ -43,6 +43,7 @@ function initTwoFangContent(): void {
   let cachedSettings: Settings = {
     autoFillByDefault: true,
     showInlineBadge: true,
+    hidePillWhenFilled: true,
     autoLearnOnPaste: true,
     agentMode: false,
     autoLockMinutes: 60,
@@ -572,11 +573,13 @@ function initTwoFangContent(): void {
         consumeHotp: true,
       });
       const liveCode = fresh?.ok && fresh.code ? fresh.code : match.code;
-      if (pillTarget) {
-        fillOtpIntoTarget(pillTarget, liveCode);
-        markTargetFilled(pillTarget, match.account);
+      // Filling fires `input`, which can hide the pill and clear pillTarget, so hold on to it here
+      const target = pillTarget;
+      if (target) {
+        fillOtpIntoTarget(target, liveCode);
+        markTargetFilled(target, match.account);
         const binding = createFieldBindingFromElement(
-          pillTarget.primary,
+          target.primary,
           location.href,
           match.binding?.autoFill ?? cachedSettings.autoFillByDefault,
         );
@@ -585,11 +588,11 @@ function initTwoFangContent(): void {
           accountId: match.account.id,
           binding,
         });
-        autoFilledInputs.set(pillTarget.primary, Date.now());
+        autoFilledInputs.set(target.primary, Date.now());
         const updatedMatches = await fetchSiteMatches(true);
         const chosen =
           updatedMatches.find((m) => m.account.id === match.account.id) ?? match;
-        renderPill(pillTarget, [chosen], true);
+        renderPill(target, [chosen], true);
       }
     });
 
@@ -637,6 +640,12 @@ function initTwoFangContent(): void {
     return btn;
   }
 
+  /** True once the field holds at least as many characters as the shortest matching code. */
+  function isTargetFilled(target: ResolvedOtpTarget, matches: SiteAccountMatch[]): boolean {
+    const value = readOtpTargetValue(target).replace(/\s/g, '');
+    return value.length > 0 && value.length >= Math.min(...matches.map((m) => m.code.length));
+  }
+
   function renderPill(
     target: ResolvedOtpTarget,
     matches: SiteAccountMatch[],
@@ -648,6 +657,11 @@ function initTwoFangContent(): void {
       return;
     }
     if (isTargetExcluded(target, cachedExcluded, document)) {
+      hidePill();
+      return;
+    }
+
+    if (cachedSettings.hidePillWhenFilled && (filledJustNow || isTargetFilled(target, matches))) {
       hidePill();
       return;
     }
@@ -952,43 +966,54 @@ function initTwoFangContent(): void {
   window.addEventListener('scroll', positionPill, true);
   window.addEventListener('resize', positionPill);
 
-  document.addEventListener(
-    'focusin',
-    async (e) => {
-      const target = e.target;
-      if (!isEditableOtpInput(target)) return;
-      if (cachedMatches.length === 0) {
-        await fetchSiteMatches(false);
-      }
-      if (cachedMatches.length === 0) return;
+  async function showPillForField(target: EventTarget | null): Promise<void> {
+    if (!isEditableOtpInput(target)) return;
+    if (cachedMatches.length === 0) {
+      await fetchSiteMatches(false);
+    }
+    if (cachedMatches.length === 0) return;
 
-      const segmented = detectSegmentedGroup(target);
-      const focusedTarget: ResolvedOtpTarget = segmented
-        ? { kind: 'segmented', elements: segmented, primary: segmented[0] }
-        : { kind: 'single', elements: [target], primary: target };
+    const segmented = detectSegmentedGroup(target);
+    const focusedTarget: ResolvedOtpTarget = segmented
+      ? { kind: 'segmented', elements: segmented, primary: segmented[0] }
+      : { kind: 'single', elements: [target], primary: target };
 
-      if (isTargetExcluded(focusedTarget, cachedExcluded, document)) {
-        return;
-      }
+    if (isTargetExcluded(focusedTarget, cachedExcluded, document)) {
+      return;
+    }
 
-      for (const m of cachedMatches) {
-        if (m.binding) {
-          const resolved = resolveBinding(m.binding, document);
-          if (resolved && resolved.elements.includes(target)) {
-            renderPill(resolved, cachedMatches.length > 1 ? cachedMatches : [m], false);
-            return;
-          }
+    for (const m of cachedMatches) {
+      if (m.binding) {
+        const resolved = resolveBinding(m.binding, document);
+        if (resolved && resolved.elements.includes(target)) {
+          renderPill(resolved, cachedMatches.length > 1 ? cachedMatches : [m], false);
+          return;
         }
       }
+    }
 
-      if (segmented) {
-        renderPill(focusedTarget, cachedMatches, false);
-        return;
-      }
+    if (segmented) {
+      renderPill(focusedTarget, cachedMatches, false);
+      return;
+    }
 
-      const heuristic = detectHeuristicOtpTarget(document);
-      if (heuristic && heuristic.elements.includes(target)) {
-        renderPill(heuristic, cachedMatches, false);
+    const heuristic = detectHeuristicOtpTarget(document);
+    if (heuristic && heuristic.elements.includes(target)) {
+      renderPill(heuristic, cachedMatches, false);
+    }
+  }
+
+  document.addEventListener('focusin', (e) => void showPillForField(e.target), true);
+
+  // Hide the pill as soon as its field is complete (typed, pasted, or filled); bring it back if cleared
+  document.addEventListener(
+    'input',
+    (e) => {
+      if (!cachedSettings.hidePillWhenFilled || !(e.target instanceof HTMLInputElement)) return;
+      if (pillTarget?.elements.includes(e.target)) {
+        if (isTargetFilled(pillTarget, pillMatches)) hidePill();
+      } else if (!e.target.value) {
+        void showPillForField(e.target);
       }
     },
     true,

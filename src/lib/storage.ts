@@ -32,6 +32,7 @@ interface SessionKeyState {
 export const DEFAULT_SETTINGS: Settings = {
   autoFillByDefault: true,
   showInlineBadge: true,
+  hidePillWhenFilled: true,
   autoLearnOnPaste: true,
   agentMode: false,
   autoLockMinutes: 60,
